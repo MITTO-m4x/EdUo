@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -7,6 +7,7 @@ import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,9 +24,11 @@ import javax.crypto.spec.GCMParameterSpec;
 /** Private provider profiles. API keys have no plaintext persistence path. */
 public final class SettingsStore {
     private static final Object LOCK = new Object();
+    // Stable identifiers preserve settings and encrypted keys across app renames.
     private static final String PREFS_NAME = "app.madar.phone.settings";
     private static final String SELECTED_PROVIDER = "selected_provider";
     private static final String FOLDER_URI = "folder_uri";
+    private static final String AGENT_SETTINGS = "agent_settings.v1";
     private static final String PROFILE_PREFIX = "profile.v1.";
     private static final String SECRET_PREFIX = "profile_secret.";
     private static final String KEY_ALIAS = "app.madar.phone.api_keys.v1";
@@ -93,6 +96,11 @@ public final class SettingsStore {
                 metadata.version = FORMAT_VERSION;
                 metadata.model = config.model;
                 metadata.baseUrl = config.baseUrl;
+                metadata.maxOutputTokens = config.maxOutputTokens;
+                metadata.connectTimeoutSeconds = config.connectTimeoutSeconds;
+                metadata.readTimeoutSeconds = config.readTimeoutSeconds;
+                metadata.temperature = config.temperature;
+                metadata.systemPrompt = config.systemPrompt;
                 SharedPreferences.Editor editor = prefs.edit()
                         .putString(PROFILE_PREFIX + config.provider, gson.toJson(metadata))
                         .putString(SELECTED_PROVIDER, config.provider);
@@ -170,6 +178,86 @@ public final class SettingsStore {
         }
     }
 
+    /** Removes only this provider's encrypted envelope, preserving every profile and alias. */
+    public void clearProviderKey(String provider) throws Exception {
+        synchronized (LOCK) {
+            String normalized = ProviderCatalog.get(provider).id;
+            if (!prefs.edit().remove(SECRET_PREFIX + normalized).commit()) {
+                error = "The stored API key could not be cleared. Try again.";
+                throw new IOException(error);
+            }
+            error = "";
+        }
+    }
+
+    public AgentSettings agentSettings() {
+        synchronized (LOCK) {
+            AgentSettings defaults = AgentSettings.defaults();
+            try {
+                String json = prefs.getString(AGENT_SETTINGS, null);
+                if (json == null) return defaults;
+                AgentMetadata stored = gson.fromJson(json, AgentMetadata.class);
+                if (stored == null) throw new IllegalArgumentException("Invalid agent settings.");
+                AgentSettings value = new AgentSettings(
+                        stored.maxRounds == null ? defaults.maxRounds : stored.maxRounds,
+                        stored.maxToolCalls == null ? defaults.maxToolCalls : stored.maxToolCalls,
+                        stored.maxContextChars == null ? defaults.maxContextChars : stored.maxContextChars,
+                        stored.fileRead == null ? defaults.fileRead : stored.fileRead,
+                        stored.fileWrite == null ? defaults.fileWrite : stored.fileWrite,
+                        stored.apps == null ? defaults.apps : stored.apps,
+                        stored.browser == null ? defaults.browser : stored.browser,
+                        stored.deviceInfo == null ? defaults.deviceInfo : stored.deviceInfo,
+                        stored.confirmReads == null ? defaults.confirmReads : stored.confirmReads);
+                value.validate();
+                return value;
+            } catch (RuntimeException e) {
+                setError("Saved agent options are unavailable; defaults are shown.");
+                return defaults;
+            }
+        }
+    }
+
+    public void saveAgentSettings(AgentSettings settings) throws Exception {
+        synchronized (LOCK) {
+            if (settings == null) throw new IllegalArgumentException("Agent settings are required.");
+            settings.validate();
+            if (!prefs.edit().putString(AGENT_SETTINGS, gson.toJson(settings)).commit()) {
+                error = "Agent settings could not be saved.";
+                throw new IOException(error);
+            }
+            error = "";
+        }
+    }
+
+    /** Explicit allowlist: no API keys, envelopes, key status, folder URI, or device IDs. */
+    public JsonObject exportSafeSettings() {
+        synchronized (LOCK) {
+            JsonObject result = new JsonObject();
+            result.addProperty("version", FORMAT_VERSION);
+            String selected = "demo";
+            try {
+                selected = ProviderCatalog.get(prefs.getString(SELECTED_PROVIDER, "demo")).id;
+            } catch (RuntimeException ignored) { }
+            result.addProperty("selectedProvider", selected);
+            JsonObject profiles = new JsonObject();
+            for (String provider : ProviderCatalog.ids()) {
+                Config config = readMetadata(provider);
+                JsonObject profile = new JsonObject();
+                profile.addProperty("model", config.model);
+                profile.addProperty("baseUrl", config.baseUrl);
+                profile.addProperty("maxOutputTokens", config.maxOutputTokens);
+                profile.addProperty("connectTimeoutSeconds", config.connectTimeoutSeconds);
+                profile.addProperty("readTimeoutSeconds", config.readTimeoutSeconds);
+                if (config.temperature != null) profile.addProperty("temperature", config.temperature);
+                profile.addProperty("systemPrompt", config.systemPrompt);
+                profiles.add(provider, profile);
+            }
+            result.add("profiles", profiles);
+            result.add("agentSettings", gson.toJsonTree(agentSettings()));
+            return result;
+        }
+    }
+
     /** Nonsecret diagnostic for the latest profile read or settings operation. */
     public String lastError() {
         synchronized (LOCK) {
@@ -179,6 +267,14 @@ public final class SettingsStore {
 
     // All helpers below run while holding LOCK, including across store instances.
     private Config readProfile(String provider) {
+        Config metadata = readMetadata(provider);
+        return new Config(provider, readKey(provider), metadata.model, metadata.baseUrl,
+                metadata.maxOutputTokens, metadata.connectTimeoutSeconds,
+                metadata.readTimeoutSeconds, metadata.temperature, metadata.systemPrompt);
+    }
+
+    /** Reads only nonsecret data; safe export never accesses the keystore. */
+    private Config readMetadata(String provider) {
         Config metadata = Config.defaults(provider);
         try {
             String json = prefs.getString(PROFILE_PREFIX + provider, null);
@@ -189,7 +285,12 @@ public final class SettingsStore {
                 }
                 Config candidate = new Config(provider, "",
                         stored.model == null ? metadata.model : stored.model,
-                        stored.baseUrl == null ? metadata.baseUrl : stored.baseUrl);
+                        stored.baseUrl == null ? metadata.baseUrl : stored.baseUrl,
+                        stored.maxOutputTokens == null ? metadata.maxOutputTokens : stored.maxOutputTokens,
+                        stored.connectTimeoutSeconds == null ? metadata.connectTimeoutSeconds : stored.connectTimeoutSeconds,
+                        stored.readTimeoutSeconds == null ? metadata.readTimeoutSeconds : stored.readTimeoutSeconds,
+                        stored.temperature,
+                        stored.systemPrompt == null ? metadata.systemPrompt : stored.systemPrompt);
                 candidate.validateForStorage();
                 metadata = candidate;
             }
@@ -197,7 +298,7 @@ public final class SettingsStore {
             setError("Saved provider options are unavailable; defaults are shown. "
                     + "Stored data was not changed.");
         }
-        return new Config(provider, readKey(provider), metadata.model, metadata.baseUrl);
+        return metadata;
     }
 
     private String readKey(String provider) {
@@ -316,6 +417,23 @@ public final class SettingsStore {
         int version;
         String model;
         String baseUrl;
+        Integer maxOutputTokens;
+        Integer connectTimeoutSeconds;
+        Integer readTimeoutSeconds;
+        Double temperature;
+        String systemPrompt;
+    }
+
+    private static final class AgentMetadata {
+        Integer maxRounds;
+        Integer maxToolCalls;
+        Integer maxContextChars;
+        Boolean fileRead;
+        Boolean fileWrite;
+        Boolean apps;
+        Boolean browser;
+        Boolean deviceInfo;
+        Boolean confirmReads;
     }
 
     private static final class KeyEnvelope {
