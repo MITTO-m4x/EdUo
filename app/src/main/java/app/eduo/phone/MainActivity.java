@@ -4,9 +4,9 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.content.res.Configuration;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.*;
 import android.net.Uri;
 import android.text.InputType;
 import android.view.*;
@@ -17,25 +17,33 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MainActivity extends Activity {
-    private static final int BG = 0xFF0C111B, CARD = 0xFF151E2C, INK = 0xFFEAF0F6,
-        MUTED = 0xFFA0AEC2, MINT = 0xFF83E8C0, LINE = 0xFF29374A, GOLD = 0xFFF8DDA2;
-    private static final int FOLDER_REQUEST = 100;
+    private static final int BG = 0xFF080B10, CARD = 0xFF111820, INK = 0xFFF0F5FA,
+        MUTED = 0xFF91A0B3, BLUE = 0xFFA9D8FF, LINE = 0xFF263546, GOLD = 0xFFF3CCA0;
+    private static final int FOLDER_REQUEST = 100, AVATAR_REQUEST = 102;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService photoWorker = Executors.newSingleThreadExecutor();
     private final AgentSession session = new AgentSession();
     private SettingsStore settings;
+    private LocalProfileStore profile;
     private Config config;
-    private LinearLayout history;
+    private LinearLayout history, contentRoot, drawerPanel;
     private ScrollView scroll;
-    private TextView status, subtitle, folderInfo, toolInfo, settingsInfo;
-    private FrameLayout pages;
-    private final View[] pageViews = new View[3];
-    private final Button[] tabButtons = new Button[3];
+    private TextView status, subtitle, folderInfo, toolInfo, settingsInfo, drawerName, accountName, profileStatus, drawerStatus;
+    private FrameLayout pages, drawer;
+    private View scrim;
+    private View focusBeforeDrawer;
+    private ImageButton settingsShortcut, drawerClose;
+    private Bitmap profilePhoto;
+    private boolean profilePhotoLoaded;
+    private final View[] pageViews = new View[4];
+    private final Button[] tabButtons = new Button[4];
     private final java.util.List<Button> idleControls = new java.util.ArrayList<>();
-    private Button revokeFolder;
+    private final java.util.List<ImageView> avatars = new java.util.ArrayList<>();
+    private Button revokeFolder, choosePhoto, removePhoto, saveProfile, drawerStop;
     private int selectedTab;
-    private boolean changingTools;
-    private EditText input;
+    private boolean changingTools, drawerOpen, showingWelcome, profileImporting;
+    private EditText input, profileName;
     private Button send, stop, options, folder, fresh;
     private Switch tools;
     private volatile boolean alive = true, resumed, busy;
@@ -57,8 +65,9 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        settings = new SettingsStore(this); config = settings.current();
+        settings = new SettingsStore(this); config = settings.current(); profile = new LocalProfileStore(this);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(0);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         buildUi(); refreshLabels(); welcome();
         if (!settings.lastError().isEmpty()) addBubble("Storage", settings.lastError(), GOLD);
@@ -68,9 +77,15 @@ public final class MainActivity extends Activity {
         GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(radius));
         if (border != 0) g.setStroke(dp(1), border); return g;
     }
+    private Drawable touchBackground(int color, int radius, int border) {
+        return new RippleDrawable(ColorStateList.valueOf(0x30A9D8FF), background(color, radius, border), background(Color.WHITE, radius, 0));
+    }
     private TextView text(String value, int size, int color) {
         TextView t = new TextView(this); t.setText(value); t.setTextColor(color); t.setTextSize(size);
         t.setFontFeatureSettings("kern"); t.setLineSpacing(dp(3), 1f); return t;
+    }
+    private TextView heading(String value, int size) {
+        TextView t = text(value, size, INK); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); return t;
     }
     private LinearLayout vertical() {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); return box;
@@ -80,138 +95,261 @@ public final class MainActivity extends Activity {
         box.setGravity(Gravity.CENTER_VERTICAL); return box;
     }
     private Button button(String label, boolean accent) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(13); b.setAllCaps(false);
+        Button b = new Button(this); b.setText(label); b.setTextSize(14); b.setAllCaps(false);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); b.setLetterSpacing(.01f);
         b.setTextColor(accent ? BG : INK); b.setMinHeight(dp(48)); b.setMinimumHeight(dp(48));
-        b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(12), dp(6), dp(12), dp(6));
-        b.setBackground(background(accent ? MINT : CARD, 13, accent ? 0 : LINE)); return b;
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(16), dp(8), dp(16), dp(8));
+        b.setBackground(touchBackground(accent ? BLUE : CARD, 16, accent ? 0 : LINE)); return b;
     }
-    private void weighted(LinearLayout row, View child, float weight) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
-        lp.setMarginEnd(dp(6)); row.addView(child, lp);
+    private ImageButton iconButton(String label, String icon) {
+        ImageButton b = new ImageButton(this); b.setContentDescription(label);
+        b.setImageDrawable(new Icon(icon, INK)); b.setPadding(dp(12), dp(12), dp(12), dp(12));
+        b.setBackground(touchBackground(CARD, 16, LINE));
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48))); return b;
+    }
+    private ImageView avatar(int size) {
+        ImageView view = new ImageView(this); view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        view.setBackground(background(0xFF1A3043, size / 2, LINE)); view.setClipToOutline(true);
+        view.setContentDescription("Local profile photo"); avatars.add(view);
+        view.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size))); return view;
     }
     private LinearLayout card(LinearLayout parent, String title, String detail) {
-        LinearLayout box = vertical(); box.setPadding(dp(16), dp(15), dp(16), dp(15));
-        box.setBackground(background(CARD, 20, LINE));
-        TextView heading = text(title, 18, INK); heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        box.addView(heading);
+        LinearLayout box = vertical(); box.setPadding(dp(20), dp(20), dp(20), dp(20));
+        box.setBackground(background(CARD, 24, LINE)); box.addView(heading(title, 19));
         if (!detail.isEmpty()) {
-            TextView note = text(detail, 13, MUTED); note.setPadding(0, dp(6), 0, dp(10)); box.addView(note);
+            TextView note = text(detail, 13, MUTED); note.setPadding(0, dp(8), 0, dp(12)); box.addView(note);
         }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(12);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(16);
         parent.addView(box, lp); return box;
     }
     private Button action(LinearLayout parent, String label, Runnable listener) {
         Button b = button(label, false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
         parent.addView(b, lp); b.setOnClickListener(v -> { if (!busy) listener.run(); });
         idleControls.add(b); return b;
     }
     private LinearLayout page(int index) {
         ScrollView container = new ScrollView(this); container.setFillViewport(true);
-        container.setClipToPadding(false); container.setPadding(0, dp(8), 0, dp(8));
+        container.setClipToPadding(false); container.setVerticalScrollBarEnabled(false);
+        container.setPadding(0, dp(12), 0, dp(12));
         LinearLayout body = vertical(); container.addView(body, new ScrollView.LayoutParams(-1, -2));
         pageViews[index] = container; pages.addView(container, new FrameLayout.LayoutParams(-1, -1)); return body;
     }
     private void buildUi() {
-        LinearLayout root = vertical(); root.setBackgroundColor(BG); root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        root.setPadding(dp(16), dp(12), dp(16), dp(8)); setContentView(root);
+        FrameLayout shell = new FrameLayout(this); shell.setBackgroundColor(BG);
+        shell.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); setContentView(shell);
+        contentRoot = vertical(); contentRoot.setBackgroundColor(BG);
+        contentRoot.setPadding(dp(20), dp(10), dp(20), dp(8));
+        shell.addView(contentRoot, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout brand = row();
-        TextView logo = text("E", 28, BG); logo.setGravity(Gravity.CENTER); logo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        logo.setBackground(background(MINT, 16, 0));
-        brand.addView(logo, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        LinearLayout title = vertical(); title.setPadding(dp(12), 0, dp(6), 0);
-        TextView name = text("EdUo", 27, INK); name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.addView(name); title.addView(text("A little help. More possibilities.", 11, MUTED));
+        ImageButton menu = iconButton("Open navigation menu", "menu"); menu.setOnClickListener(v -> openDrawer()); brand.addView(menu);
+        LinearLayout title = vertical(); title.setPadding(dp(14), 0, dp(8), 0);
+        title.addView(heading("EdUo", 25));
+        title.addView(text("A little space. A lot of possibility.", 10, MUTED));
         brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = text("0.3.0", 11, MINT); version.setPadding(dp(10), dp(7), dp(10), dp(7));
-        version.setBackground(background(0xFF18372F, 12, 0)); brand.addView(version); root.addView(brand);
-        subtitle = text("", 12, MUTED); subtitle.setSingleLine(true);
-        subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        subtitle.setPadding(dp(3), dp(12), 0, dp(10)); root.addView(subtitle);
-        pages = new FrameLayout(this); root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout chat = vertical(); pageViews[0] = chat;
-        pages.addView(chat, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout chatHeader = row();
-        TextView heading = text("Your workspace", 19, INK); heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        chatHeader.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        fresh = button("New chat", false); idleControls.add(fresh); chatHeader.addView(fresh); chat.addView(chatHeader);
-        fresh.setOnClickListener(v -> { if (!busy) { session.clear(); history.removeAllViews(); renderedMessages = 0; welcome(); } });
+        ImageView topAvatar = avatar(48); topAvatar.setContentDescription("Open your local profile");
+        topAvatar.setOnClickListener(v -> selectTab(3)); brand.addView(topAvatar); contentRoot.addView(brand);
+        LinearLayout connectionBar = row(); connectionBar.setPadding(dp(2), dp(16), dp(2), dp(10));
+        TextView dot = text("●", 9, BLUE); connectionBar.addView(dot);
+        subtitle = text("", 12, MUTED); subtitle.setSingleLine(true); subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        subtitle.setPadding(dp(8), 0, 0, 0); connectionBar.addView(subtitle, new LinearLayout.LayoutParams(0, -2, 1));
+        contentRoot.addView(connectionBar);
+        pages = new FrameLayout(this); contentRoot.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        buildChat(); buildPermissions(); buildSettingsPage(); buildAccount();
+        LinearLayout taskBar = row(); taskBar.setPadding(dp(2), dp(6), 0, 0);
+        status = text("Ready", 11, MUTED); taskBar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        taskBar.addView(text("EdUo · 0.4.0", 10, MUTED));
+        stop = button("Stop", false); stop.setTextColor(GOLD); stop.setVisibility(View.GONE);
+        stop.setOnClickListener(v -> cancelRunning(true)); taskBar.addView(stop); contentRoot.addView(taskBar);
+        buildDrawer(shell); selectTab(0);
+    }
+    private void buildChat() {
+        LinearLayout chat = vertical(); pageViews[0] = chat; pages.addView(chat, new FrameLayout.LayoutParams(-1, -1));
         scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false);
-        scroll.setPadding(0, dp(14), 0, dp(10)); history = vertical();
-        scroll.addView(history, new ScrollView.LayoutParams(-1, -2));
+        scroll.setVerticalScrollBarEnabled(false); scroll.setPadding(0, dp(6), 0, dp(12));
+        history = vertical(); scroll.addView(history, new ScrollView.LayoutParams(-1, -2));
         chat.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout composer = row(); composer.setGravity(Gravity.BOTTOM);
+        composer.setPadding(dp(4), dp(4), dp(4), dp(4)); composer.setBackground(background(CARD, 24, LINE));
         input = new EditText(this); input.setTextColor(INK); input.setHintTextColor(MUTED);
-        input.setTextSize(15); input.setHint("Type a request…"); input.setMaxLines(5); input.setMinLines(1);
+        input.setTextSize(15); input.setHint("Ask EdUo anything…"); input.setMaxLines(5); input.setMinLines(1);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setBackground(background(CARD, 18, LINE)); input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        input.setBackgroundColor(Color.TRANSPARENT); input.setPadding(dp(12), dp(12), dp(8), dp(12));
         input.setContentDescription("Your message to EdUo"); input.setSaveEnabled(false);
-        input.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(12000) });
-        LinearLayout.LayoutParams ed = new LinearLayout.LayoutParams(0, -2, 1); ed.setMarginEnd(dp(8)); composer.addView(input, ed);
-        send = button("Send", true); send.setContentDescription("Send message"); composer.addView(send);
-        chat.addView(composer); send.setOnClickListener(v -> send());
-
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12000)});
+        composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        send = button("Send", true); send.setContentDescription("Send message");
+        composer.addView(send); chat.addView(composer); send.setOnClickListener(v -> send());
+    }
+    private void buildPermissions() {
         LinearLayout permissions = page(1);
-        LinearLayout access = card(permissions, "Folder access", "Choose the folder EdUo can use. You can change or revoke access at any time.");
-        folderInfo = text("", 14, MINT); access.addView(folderInfo);
+        TextView title = heading("You're in control.", 28); title.setPadding(0, dp(8), 0, dp(20)); permissions.addView(title);
+        LinearLayout access = card(permissions, "Folder access", "Choose a folder for your tools. Access stays inside the folder you allow.");
+        folderInfo = text("", 14, BLUE); access.addView(folderInfo);
         folder = action(access, "Folder", () -> chooseFolder());
         revokeFolder = action(access, "Revoke access", () -> revokeFolderAccess());
         action(access, "Refresh status", () -> refreshLabels());
-        LinearLayout device = card(permissions, "Device tools", "Enable tools for this session after reviewing what they can do.");
-        tools = new Switch(this); tools.setText("Device tools"); tools.setTextColor(INK); tools.setTextSize(15);
-        tools.setMinHeight(dp(48)); device.addView(tools);
-        toolInfo = text("", 12, MUTED); device.addView(toolInfo);
+        LinearLayout device = card(permissions, "Device tools", "Tools start off. Turn them on when you need them, for this session.");
+        tools = new Switch(this); tools.setText("Device tools"); tools.setTextColor(INK); tools.setTextSize(15); tools.setMinHeight(dp(48));
+        tools.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{BLUE, MUTED}));
+        tools.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{0xFF345873, LINE}));
+        device.addView(tools); toolInfo = text("", 12, MUTED); device.addView(toolInfo);
         tools.setOnCheckedChangeListener((b, enabled) -> {
             if (changingTools) return;
-            if (enabled) { setToolsEnabled(false); if (!busy) confirmTools(); }
-            else refreshToolStatus();
+            if (enabled) { setToolsEnabled(false); if (!busy) confirmTools(); } else refreshToolStatus();
         });
         action(device, "Configure tool access", () -> showSettings("AGENT"));
-        LinearLayout system = card(permissions, "Android permissions", "Folder access is granted by Android's folder picker. Internet access is available without a permission prompt.");
+        LinearLayout system = card(permissions, "Android permissions", "Your folder permission comes from Android's picker. Internet access does not need a permission prompt.");
         action(system, "Open app settings", () -> {
             try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
             catch (ActivityNotFoundException e) { error("Android app settings are unavailable on this device."); }
         });
-
-        LinearLayout settingsPage = page(2);
-        LinearLayout connection = card(settingsPage, "Make EdUo yours", "Connect your provider, choose a model and fine-tune how your assistant works.");
-        settingsInfo = text("", 14, MINT); connection.addView(settingsInfo);
+    }
+    private void buildSettingsPage() {
+        LinearLayout body = page(2);
+        TextView title = heading("Make it yours.", 28); title.setPadding(0, dp(8), 0, dp(20)); body.addView(title);
+        LinearLayout connection = card(body, "Your workspace", "Choose your provider and model, then make room for the way you work.");
+        settingsInfo = text("", 14, BLUE); connection.addView(settingsInfo);
         options = action(connection, "Settings", () -> showSettings());
         action(connection, "Providers", () -> showSettings("PROVIDERS"));
         action(connection, "Models", () -> showSettings("MODELS"));
-        action(connection, "Agent controls", () -> showSettings("AGENT"));
-        action(connection, "Privacy and saved keys", () -> showSettings("PRIVACY"));
-        LinearLayout about = card(settingsPage, "EdUo 0.3.0", "Your providers. Your settings. Your permission.");
+        LinearLayout preferences = card(body, "Control and privacy", "Review tool permissions, execution limits, and saved API keys.");
+        action(preferences, "Agent controls", () -> showSettings("AGENT"));
+        action(preferences, "Privacy and saved keys", () -> showSettings("PRIVACY"));
+        LinearLayout personal = card(body, "Your profile", "A photo and a name, just for this device. No sign-in required.");
+        action(personal, "Personalize your profile", () -> selectTab(3));
+        LinearLayout about = card(body, "EdUo 0.4.0", "A calmer workspace. Built for your phone.");
         action(about, "About EdUo", () -> showSettings("ABOUT"));
-
-        LinearLayout taskBar = row(); taskBar.setPadding(0, dp(8), 0, dp(8));
-        status = text("Ready", 12, MINT); taskBar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        stop = button("Stop", false); stop.setTextColor(GOLD); stop.setVisibility(View.GONE);
-        stop.setOnClickListener(v -> cancelRunning(true)); taskBar.addView(stop); root.addView(taskBar);
-        LinearLayout navigation = row(); navigation.setPadding(dp(4), dp(4), dp(4), dp(4));
-        navigation.setBackground(background(CARD, 18, LINE));
-        String[] labels = {"Chat", "Permissions", "Settings"};
-        for (int i = 0; i < labels.length; i++) {
-            final int target = i; Button tab = button(labels[i], false); tab.setTextSize(12);
-            tab.setContentDescription(labels[i] + " tab"); tabButtons[i] = tab; weighted(navigation, tab, 1);
-            tab.setOnClickListener(v -> selectTab(target));
-        }
-        root.addView(navigation); selectTab(0);
+    }
+    private void buildAccount() {
+        LinearLayout body = page(3);
+        TextView title = heading("A space that's yours.", 28); title.setPadding(0, dp(8), 0, dp(20)); body.addView(title);
+        LinearLayout identity = row(); identity.setPadding(dp(4), dp(4), dp(4), dp(24)); identity.addView(avatar(72));
+        LinearLayout names = vertical(); names.setPadding(dp(16), 0, 0, 0);
+        accountName = heading("Guest", 23); accountName.setSingleLine(true); accountName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        names.addView(accountName); names.addView(text("Local profile · No sign-in needed", 12, MUTED));
+        identity.addView(names, new LinearLayout.LayoutParams(0, -2, 1)); body.addView(identity);
+        LinearLayout details = card(body, "Your everyday profile", "Add an optional name and photo. They stay on this device and are not sent to your AI provider.");
+        details.addView(text("Display name", 12, BLUE));
+        profileName = new EditText(this); profileName.setTextColor(INK); profileName.setHintTextColor(MUTED); profileName.setTextSize(15);
+        profileName.setSingleLine(true); profileName.setHint("Guest"); profileName.setText(profile.displayName());
+        profileName.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+        profileName.setBackground(background(BG, 14, LINE)); profileName.setPadding(dp(14), dp(12), dp(14), dp(12));
+        profileName.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        profileName.setContentDescription("Local profile display name");
+        details.addView(profileName, new LinearLayout.LayoutParams(-1, dp(52)));
+        saveProfile = action(details, "Save profile", () -> saveProfile());
+        choosePhoto = action(details, "Choose photo", () -> chooseProfilePhoto());
+        removePhoto = action(details, "Remove photo", () -> {
+            if (profileImporting) return;
+            try { profile.removeAvatar(); profilePhotoLoaded = false; refreshProfile(); profileStatus.setText("Photo removed from this device."); }
+            catch (Exception e) { profileStatus.setText("The photo could not be removed. Try again."); }
+        });
+        profileStatus = text("Photos are optional. Choose an image up to 6 MB.", 12, MUTED);
+        profileStatus.setPadding(0, dp(12), 0, 0); profileStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); details.addView(profileStatus);
+        LinearLayout google = card(body, "Google account", "Not connected");
+        google.addView(text("Google sign-in is not available in this preview. You can use every current feature without an EdUo account. Provider API keys are configured separately in Settings.", 13, MUTED));
+    }
+    private void buildDrawer(FrameLayout shell) {
+        drawer = new FrameLayout(this); drawer.setVisibility(View.GONE);
+        drawer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        shell.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
+        scrim = new View(this); scrim.setBackgroundColor(0xB8000000);
+        scrim.setOnClickListener(v -> closeDrawer()); drawer.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        drawerPanel = vertical(); drawerPanel.setPadding(dp(18), dp(18), dp(18), dp(16));
+        drawerPanel.setBackgroundColor(BG); drawerPanel.setElevation(dp(20)); drawerPanel.setClickable(true);
+        drawer.addView(drawerPanel, new FrameLayout.LayoutParams(drawerWidth(), -1, Gravity.START));
+        LinearLayout top = row(); TextView mark = heading("E", 25); mark.setTextColor(BG); mark.setGravity(Gravity.CENTER);
+        mark.setBackground(background(BLUE, 16, 0)); top.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView name = heading("EdUo", 26); name.setPadding(dp(12), 0, 0, 0); top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        drawerClose = iconButton("Close navigation menu", "close"); drawerClose.setFocusableInTouchMode(true);
+        drawerClose.setOnClickListener(v -> closeDrawer()); top.addView(drawerClose); drawerPanel.addView(top);
+        ScrollView navScroll = new ScrollView(this); navScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout nav = vertical(); nav.setPadding(0, dp(28), 0, dp(20)); navScroll.addView(nav);
+        TextView section = text("WORKSPACE", 10, MUTED); section.setLetterSpacing(.14f); section.setPadding(dp(14), 0, 0, dp(12)); nav.addView(section);
+        drawerItem(nav, 0, "Chat", "chat"); drawerItem(nav, 1, "Permissions", "shield"); drawerItem(nav, 3, "Account", "person");
+        fresh = action(nav, "New chat", () -> { resetConversation(); selectTab(0); });
+        fresh.setCompoundDrawablesWithIntrinsicBounds(new Icon("plus", BLUE), null, null, null); fresh.setCompoundDrawablePadding(dp(12));
+        fresh.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        TextView hint = text("Your ideas, your pace.\nChoose a provider whenever you're ready.", 12, MUTED);
+        hint.setPadding(dp(14), dp(28), dp(14), 0); nav.addView(hint);
+        drawerPanel.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        drawerStatus = text("", 11, BLUE); drawerStatus.setVisibility(View.GONE); drawerPanel.addView(drawerStatus);
+        drawerStop = button("Stop", false); drawerStop.setTextColor(GOLD); drawerStop.setVisibility(View.GONE);
+        drawerStop.setOnClickListener(v -> cancelRunning(true)); drawerPanel.addView(drawerStop, new LinearLayout.LayoutParams(-1, -2));
+        View divider = new View(this); divider.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, dp(1)); dividerLp.topMargin = dp(12); dividerLp.bottomMargin = dp(18); drawerPanel.addView(divider, dividerLp);
+        LinearLayout footer = row(); footer.setMinimumHeight(dp(56));
+        ImageView photo = avatar(48); photo.setContentDescription("Open local account"); photo.setOnClickListener(v -> selectTab(3)); footer.addView(photo);
+        LinearLayout labels = vertical(); labels.setPadding(dp(12), 0, dp(8), 0);
+        drawerName = heading("Guest", 15); drawerName.setSingleLine(true); drawerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(drawerName); labels.addView(text("Local profile", 11, MUTED));
+        labels.setContentDescription("Open your local account"); labels.setOnClickListener(v -> selectTab(3));
+        footer.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        settingsShortcut = iconButton("Settings", "settings"); settingsShortcut.setOnClickListener(v -> selectTab(2)); footer.addView(settingsShortcut); drawerPanel.addView(footer);
+    }
+    private void drawerItem(LinearLayout parent, int index, String label, String icon) {
+        Button b = button(label, false); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        b.setCompoundDrawablesWithIntrinsicBounds(new Icon(icon, BLUE), null, null, null); b.setCompoundDrawablePadding(dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(54)); lp.bottomMargin = dp(8); parent.addView(b, lp);
+        tabButtons[index] = b; b.setOnClickListener(v -> selectTab(index));
+    }
+    private int drawerWidth() { return Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(36)); }
+    private void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+    }
+    private void openDrawer() {
+        if (drawerOpen) return; drawerOpen = true; hideKeyboard();
+        focusBeforeDrawer = getCurrentFocus();
+        contentRoot.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        drawerPanel.animate().cancel(); scrim.animate().cancel();
+        drawer.setVisibility(View.VISIBLE); drawer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        contentRoot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        drawerPanel.setTranslationX(-drawerWidth()); scrim.setAlpha(0f);
+        drawerPanel.animate().translationX(0).setDuration(190).start(); scrim.animate().alpha(1f).setDuration(190).start();
+        drawerClose.requestFocus();
+        drawerPanel.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+    }
+    private void closeDrawer() {
+        if (!drawerOpen) return; drawerOpen = false;
+        drawerPanel.animate().cancel(); scrim.animate().cancel();
+        contentRoot.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        contentRoot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        drawer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        drawerPanel.animate().translationX(-drawerWidth()).setDuration(170).withEndAction(() -> {
+            if (!drawerOpen) {
+                drawer.setVisibility(View.GONE);
+                if (focusBeforeDrawer != null && focusBeforeDrawer.isShown()) focusBeforeDrawer.requestFocus();
+                focusBeforeDrawer = null;
+            }
+        }).start();
+        scrim.animate().alpha(0f).setDuration(170).start();
     }
     private void selectTab(int index) {
         selectedTab = index;
         for (int i = 0; i < pageViews.length; i++) {
             boolean active = i == index; pageViews[i].setVisibility(active ? View.VISIBLE : View.GONE);
-            tabButtons[i].setTextColor(active ? BG : MUTED);
-            tabButtons[i].setBackground(background(active ? MINT : CARD, 14, 0));
-            tabButtons[i].setSelected(active);
+            Button tab = tabButtons[i];
+            if (tab != null) {
+                tab.setTextColor(active ? BLUE : INK); tab.setBackground(touchBackground(active ? 0xFF172C3E : BG, 16, active ? 0xFF2F506C : 0));
+                tab.setSelected(active);
+            }
         }
-        if (index != 0) {
-            InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+        settingsShortcut.setBackground(touchBackground(index == 2 ? 0xFF172C3E : CARD, 16, LINE));
+        settingsShortcut.setSelected(index == 2);
+        if (index != 0) hideKeyboard(); closeDrawer(); refreshLabels();
+    }
+    @Override public void onConfigurationChanged(Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        if (drawerPanel != null) {
+            ViewGroup.LayoutParams lp = drawerPanel.getLayoutParams(); lp.width = drawerWidth(); drawerPanel.setLayoutParams(lp);
+            if (!drawerOpen) drawerPanel.setTranslationX(-drawerWidth());
         }
-        refreshLabels();
+    }
+    private void resetConversation() {
+        if (busy) return; session.clear(); history.removeAllViews(); renderedMessages = 0; input.setText(""); welcome();
     }
     private void setToolsEnabled(boolean enabled) {
         changingTools = true; tools.setChecked(enabled); changingTools = false; refreshToolStatus();
@@ -222,43 +360,114 @@ public final class MainActivity extends Activity {
             : "Disabled. Enable to let EdUo request device tools.");
     }
     private void welcome() {
-        addBubble("EdUo", "Your phone, connected to the models you choose.\n\nUse the Settings tab to connect a provider and choose a model. Open Permissions to grant folder access and enable device tools. The offline demo works without an API key.\n\nFile access stays inside your selected folder. Opening an app does not grant control inside it.", MINT);
-        LinearLayout suggestions = row();
-        String[] labels = "demo".equals(config.provider)
-            ? new String[]{"Device info", "Apps", "Files"}
+        showingWelcome = true;
+        LinearLayout hero = vertical(); hero.setPadding(dp(6), dp(30), dp(6), dp(24));
+        TextView eyebrow = text("A LITTLE CLARITY, EVERY DAY", 10, BLUE); eyebrow.setLetterSpacing(.12f); hero.addView(eyebrow);
+        TextView title = heading("Good ideas\nstart here.", 36); title.setLineSpacing(0, 1f); title.setPadding(0, dp(16), 0, dp(12)); hero.addView(title);
+        hero.addView(text("Ask a question. Make a plan.\nFind your next step.", 15, MUTED)); history.addView(hero);
+        String[] labels = "demo".equals(config.provider) ? new String[]{"Device info", "Apps", "Files"}
             : new String[]{"Plan my day", "Explain a topic", "Help with a task"};
         for (String label : labels) {
-            Button b = button(label, false); b.setTextSize(11); weighted(suggestions, b, 1);
-            b.setOnClickListener(v -> { input.setText(label); input.setSelection(input.length()); });
+            Button b = button(label, false); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            b.setCompoundDrawablesWithIntrinsicBounds(new Icon("plus", BLUE), null, null, null); b.setCompoundDrawablePadding(dp(12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52)); lp.bottomMargin = dp(10); history.addView(b, lp);
+            b.setOnClickListener(v -> { input.setText(label); input.setSelection(input.length()); input.requestFocus(); });
         }
-        history.addView(suggestions);
+        TextView note = text("demo".equals(config.provider) ? "Try the offline demo, or choose a provider in Settings.\nDevice tools can be enabled from Permissions."
+            : "Replies use your selected provider. Review Permissions before enabling tools.", 11, MUTED);
+        note.setPadding(dp(4), dp(6), dp(4), dp(18)); history.addView(note);
     }
     private void refreshLabels() {
         subtitle.setText(config.displayName() + (config.model.isEmpty() ? "" : " · " + config.model));
         FolderAccess.State access = FolderAccess.inspect(this, settings.folderUri());
-        folderInfo.setText(access.summary());
-        folderInfo.setTextColor(access.read ? MINT : GOLD);
-        folder.setText(access.selected ? "Change folder" : "Folder");
-        revokeFolder.setEnabled(!busy && access.selected);
+        folderInfo.setText(access.summary()); folderInfo.setTextColor(access.read ? BLUE : GOLD);
+        folder.setText(access.selected ? "Change folder" : "Folder"); revokeFolder.setEnabled(!busy && access.selected);
         settingsInfo.setText(config.displayName() + (config.model.isEmpty() ? "" : "\n" + config.model));
-        input.setHint("demo".equals(config.provider) ? "Try: Device info" : "Type a request…");
-        refreshToolStatus();
+        input.setHint("demo".equals(config.provider) ? "Try: Device info" : "Ask EdUo anything…");
+        refreshToolStatus(); refreshProfile();
+    }
+    private void refreshProfile() {
+        String name = profile.displayName(); drawerName.setText(name); accountName.setText(name);
+        if (!profilePhotoLoaded) { profilePhoto = profile.avatar(); profilePhotoLoaded = true; }
+        for (ImageView view : avatars) {
+            if (profilePhoto != null) { view.setPadding(0, 0, 0, 0); view.setImageBitmap(profilePhoto); }
+            else { view.setPadding(dp(10), dp(10), dp(10), dp(10)); view.setImageDrawable(new Icon("person", BLUE)); }
+        }
+        refreshProfileActions();
+    }
+    private void refreshProfileActions() {
+        boolean enabled = !busy && !profileImporting;
+        choosePhoto.setEnabled(enabled); removePhoto.setEnabled(enabled && profile.hasAvatar());
+        saveProfile.setEnabled(enabled); profileName.setEnabled(enabled);
+    }
+    private void saveProfile() {
+        if (profileImporting) return;
+        try {
+            profile.saveDisplayName(profileName.getText().toString()); profileName.setText(profile.displayName());
+            refreshProfile(); profileStatus.setText("Profile saved on this device. No account required."); hideKeyboard();
+        } catch (Exception e) { profileStatus.setText("Your profile could not be saved. Try again."); }
+    }
+    private void chooseProfilePhoto() {
+        if (profileImporting || busy) return;
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(picker, AVATAR_REQUEST); }
+        catch (ActivityNotFoundException e) { profileStatus.setText("An image picker is unavailable on this device."); }
+    }
+    private void importProfilePhoto(Uri uri) {
+        if (busy || profileImporting) { profileStatus.setText("Wait for the current task to finish, then choose a photo again."); return; }
+        profileImporting = true; refreshProfileActions(); profileStatus.setText("Adding your photo…");
+        photoWorker.execute(() -> {
+            String result;
+            try { profile.importAvatar(uri); result = "Photo saved privately on this device."; }
+            catch (Exception e) { result = "Photo could not be added. Choose a supported image up to 6 MB."; }
+            final String message = result;
+            ui.post(() -> { if (alive) { profileImporting = false; profilePhotoLoaded = false; refreshProfile(); profileStatus.setText(message); } });
+        });
     }
     private void addBubble(String who, String message, int accent) {
         if (!alive) return;
-        // Bound rendered text separately from the provider transcript.
+        if (showingWelcome) { history.removeAllViews(); showingWelcome = false; }
         if (++renderedMessages > 90) {
             while (history.getChildCount() > 60) history.removeViewAt(0); renderedMessages = 60;
         }
-        LinearLayout bubble = vertical(); bubble.setPadding(dp(14), dp(11), dp(14), dp(12));
-        bubble.setBackground(background("You".equals(who) ? 0xFF1B302F : CARD, 17, 0));
+        boolean mine = "You".equals(who);
+        LinearLayout bubble = vertical(); bubble.setPadding(dp(16), dp(14), dp(16), dp(16));
+        bubble.setBackground(background(mine ? 0xFF172F43 : CARD, 22, mine ? 0xFF2E4B63 : LINE));
         TextView by = text(who, 11, accent); by.setTypeface(Typeface.DEFAULT, Typeface.BOLD); bubble.addView(by);
         String visible = message.length() > 36000 ? message.substring(0, 36000) + "\n[Display truncated]" : message;
         TextView body = text(visible, 15, INK); body.setTextIsSelectable(true); body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        body.setSaveEnabled(false); body.setPadding(0, dp(5), 0, 0); bubble.addView(body);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10);
+        body.setMaxWidth(Math.max(dp(160), getResources().getDisplayMetrics().widthPixels - dp(104)));
+        body.setSaveEnabled(false); body.setPadding(0, dp(6), 0, 0); bubble.addView(body);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(mine ? -2 : -1, -2);
+        lp.gravity = mine ? Gravity.END : Gravity.START; lp.bottomMargin = dp(12);
         history.addView(bubble, lp); scroll.post(() -> { if (alive) scroll.fullScroll(View.FOCUS_DOWN); });
     }
+    private final class Icon extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String kind;
+        Icon(String kind, int color) { this.kind = kind; paint.setColor(color); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.7f); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND); }
+        @Override public void draw(Canvas canvas) {
+            int save = canvas.save(); Rect b = getBounds(); canvas.translate(b.left, b.top); canvas.scale(b.width() / 24f, b.height() / 24f);
+            Path p = new Path();
+            switch (kind) {
+                case "menu": canvas.drawLine(4, 7, 20, 7, paint); canvas.drawLine(4, 12, 16, 12, paint); canvas.drawLine(4, 17, 20, 17, paint); break;
+                case "close": canvas.drawLine(6, 6, 18, 18, paint); canvas.drawLine(18, 6, 6, 18, paint); break;
+                case "plus": canvas.drawLine(12, 5, 12, 19, paint); canvas.drawLine(5, 12, 19, 12, paint); break;
+                case "person": canvas.drawCircle(12, 8, 3.5f, paint); p.moveTo(5, 21); p.lineTo(5, 19); p.cubicTo(5, 12, 19, 12, 19, 19); p.lineTo(19, 21); canvas.drawPath(p, paint); break;
+                case "chat": p.moveTo(5, 4); p.lineTo(19, 4); p.quadTo(21, 4, 21, 6); p.lineTo(21, 15); p.quadTo(21, 17, 19, 17); p.lineTo(10, 17); p.lineTo(4, 21); p.lineTo(4, 17); p.quadTo(3, 17, 3, 15); p.lineTo(3, 6); p.quadTo(3, 4, 5, 4); canvas.drawPath(p, paint); canvas.drawLine(7, 9, 17, 9, paint); canvas.drawLine(7, 13, 13, 13, paint); break;
+                case "shield": p.moveTo(12, 3); p.lineTo(20, 6); p.lineTo(20, 12); p.cubicTo(20, 17, 16, 20, 12, 22); p.cubicTo(8, 20, 4, 17, 4, 12); p.lineTo(4, 6); p.close(); canvas.drawPath(p, paint); p.reset(); p.moveTo(8, 12); p.lineTo(11, 15); p.lineTo(16, 9); canvas.drawPath(p, paint); break;
+                case "settings": canvas.drawCircle(12, 12, 6.5f, paint); canvas.drawCircle(12, 12, 2.5f, paint); for (int i = 0; i < 8; i++) { double a = Math.PI * i / 4; canvas.drawLine(12 + (float)Math.cos(a) * 7, 12 + (float)Math.sin(a) * 7, 12 + (float)Math.cos(a) * 9.5f, 12 + (float)Math.sin(a) * 9.5f, paint); } break;
+            }
+            canvas.restoreToCount(save);
+        }
+        @Override public int getIntrinsicWidth() { return dp(22); }
+        @Override public int getIntrinsicHeight() { return dp(22); }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     private void toolEntry(String message) {
         TextView t = text("↳ " + message, 11, MUTED); t.setPadding(dp(10), dp(3), dp(10), dp(8)); history.addView(t);
     }
@@ -266,6 +475,9 @@ public final class MainActivity extends Activity {
         busy = value; send.setVisibility(value ? View.GONE : View.VISIBLE); stop.setVisibility(value ? View.VISIBLE : View.GONE);
         for (Button control : idleControls) control.setEnabled(!value);
         tools.setEnabled(!value); input.setEnabled(!value); refreshLabels();
+        drawerStop.setVisibility(value ? View.VISIBLE : View.GONE);
+        drawerStatus.setVisibility(value ? View.VISIBLE : View.GONE);
+        drawerStatus.setText(value ? "A task is running. You can stop it here." : "");
         status.setText(value ? "Starting…" : "Ready");
     }
     private void send() {
@@ -277,13 +489,13 @@ public final class MainActivity extends Activity {
         }
         final boolean enabled = tools.isChecked(); final String tree = settings.folderUri();
         final long id = ++taskId; final AtomicBoolean stopFlag = new AtomicBoolean(false); cancelled = stopFlag;
-        input.setText(""); addBubble("You", query, GOLD); setBusy(true);
+        input.setText(""); addBubble("You", query, BLUE); setBusy(true);
         InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
         final AgentSession.Host host = new AgentSession.Host() {
             private void post(Runnable action) { ui.post(() -> { if (alive && id == taskId) action.run(); }); }
             public void status(String s) { post(() -> status.setText(s)); }
-            public void assistant(String s) { post(() -> addBubble("EdUo", s, MINT)); }
+            public void assistant(String s) { post(() -> addBubble("EdUo", s, BLUE)); }
             public void tool(String s) { post(() -> toolEntry(s)); }
             public boolean approve(String title, String detail, AtomicBoolean flag) throws Exception {
                 return awaitApproval(title, detail, flag, id);
@@ -363,6 +575,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == AVATAR_REQUEST) {
+            if (result == RESULT_OK && data != null && data.getData() != null) importProfilePhoto(data.getData());
+            return;
+        }
         if (request == 101 && result == RESULT_OK) {
             config = settings.current(); tools.setChecked(false); session.clear();
             history.removeAllViews(); renderedMessages = 0; refreshLabels(); welcome();
@@ -384,7 +600,7 @@ public final class MainActivity extends Activity {
                 catch (RuntimeException ex) { error("New folder selected. Android could not revoke the previous folder permission; review app settings."); }
             }
             refreshLabels();
-            addBubble("Folder", access.write ? "Folder access saved for reading and writing." : "Read-only folder access saved. Writing is unavailable for this folder.", MINT);
+            addBubble("Folder", access.write ? "Folder access saved for reading and writing." : "Read-only folder access saved. Writing is unavailable for this folder.", BLUE);
         } catch(Exception e) { error("Could not save folder access. Choose a readable folder in the Android picker."); refreshLabels(); }
     }
     private void error(String message) { new AlertDialog.Builder(this).setTitle("EdUo").setMessage(message).setPositiveButton("OK", null).show(); }
@@ -397,15 +613,19 @@ public final class MainActivity extends Activity {
         return secret == null || secret.isEmpty() ? value : value.replace(secret, "[API key hidden]");
     }
     @Override protected void onResume() {
-        super.onResume(); resumed = true; if (settings != null && folderInfo != null) refreshLabels();
+        super.onResume(); resumed = true;
+        if (settings != null && folderInfo != null) { profilePhotoLoaded = false; refreshLabels(); }
     }
     @Override public void onBackPressed() {
+        if (drawerOpen) { closeDrawer(); return; }
         if (selectedTab != 0) { selectTab(0); return; }
         super.onBackPressed();
     }
     @Override protected void onPause() { resumed=false; super.onPause(); }
     @Override protected void onStop() { cancelRunning(false); super.onStop(); }
     @Override protected void onDestroy() {
-        alive=false; cancelled.set(true); session.cancel(); dismissApproval(); worker.shutdownNow(); ui.removeCallbacksAndMessages(null); super.onDestroy();
+        alive=false; cancelled.set(true); session.cancel(); dismissApproval();
+        if (profile != null) profile.cancelPendingImports();
+        photoWorker.shutdownNow(); worker.shutdownNow(); ui.removeCallbacksAndMessages(null); super.onDestroy();
     }
 }
