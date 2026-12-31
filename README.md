@@ -22,7 +22,7 @@ More than an assistant. A smarter way to control your digital world.
 <img src="https://img.shields.io/badge/PLATFORM-ANDROID-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
 <img src="https://img.shields.io/badge/ANDROID-8.0%2B-blue?style=flat-square" alt="Android 8.0+">
 <img src="https://img.shields.io/badge/ROOT-NOT%20REQUIRED-success?style=flat-square" alt="No Root">
-<img src="https://img.shields.io/badge/VERSION-0.3.0%20PREVIEW-purple?style=flat-square" alt="Version">
+<img src="https://img.shields.io/badge/VERSION-0.4.0%20PREVIEW-purple?style=flat-square" alt="Version">
 
 </div>
 
@@ -43,6 +43,17 @@ Simply tell EdUo what you need. Your assistant understands the request, determin
 ---
 
 ## ✦ Key Features
+
+### ◈ Workspace & Local Profile
+
+- Black and baby-blue native Android interface
+- Side menu for Chat, Permissions, and Account
+- Settings beside your profile photo at the bottom of the menu
+- Persistent chat and draft when moving between workspace pages
+- Optional device-local display name and profile photo
+- Guest access with no EdUo sign-in required
+
+Profile photos are imported through Android's picker, reduced to a private thumbnail, and stored on the device without retaining the original picker URI. Your local name and photo are excluded from provider messages and settings exports. Google sign-in is not included in this preview.
 
 ### ◈ Intelligent AI Agent
 
@@ -152,16 +163,18 @@ EdUo includes a permission-based approach to device interaction:
 
 1. Download the [latest release](https://github.com/MITTO-m4x/EdUo/releases).
 2. Install and open EdUo.
-3. Navigate to **Settings**.
+3. Open the side menu and tap **Settings** beside your profile photo at the bottom.
 4. Configure your preferred AI provider.
 5. Enter your API key.
 6. Select an available model.
-7. Open **Permissions**.
+7. Open **Permissions** from the side menu.
 8. Grant access to your chosen folder.
 9. Enable the device tools you want to use.
 10. Start chatting with your AI agent.
 
-**You're ready to go.** 
+**You're ready to go.**
+
+You can also try the **Offline demo** without an API key. EdUo account sign-in is optional; external-provider credentials are separate. **Stop** remains available in the workspace and inside the open side menu while a task runs.
 
 ---
 
@@ -216,7 +229,7 @@ To help us understand and resolve your problem faster, please include:
 | Information | Details |
 | :--- | :--- |
 | **Project** | EdUo |
-| **Version** | 0.3.0 Preview |
+| **Version** | 0.4.0 Preview |
 | **Platform** | Android |
 | **Minimum Android** | 8.0 |
 | **Root Access** | Not Required |
