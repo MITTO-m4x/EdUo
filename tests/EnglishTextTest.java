@@ -42,8 +42,8 @@ public final class EnglishTextTest {
         ok(read("app/src/main/res/xml/locales_config.xml").contains("android:name=\"en\""),"English locale missing");
         ok(read("settings.gradle").contains("rootProject.name = 'EdUo'"),"Project name mismatch");
         String gradle=read("app/build.gradle"), build=read("build.sh");
-        ok(gradle.contains("versionCode 4; versionName '0.3.0'"),"Gradle version mismatch");
-        ok(build.contains("--version-code 4 --version-name 0.3.0"),"APK build version mismatch");
+        ok(gradle.contains("versionCode 5; versionName '0.4.0'"),"Gradle version mismatch");
+        ok(build.contains("--version-code 5 --version-name 0.4.0"),"APK build version mismatch");
         String agent=read("app/src/main/java/app/eduo/phone/AgentSession.java");
         ok(agent.contains("Reply in English by default"),"Default response language mismatch");
         ok(Config.defaults("demo").displayName().equals("Offline demo"),"Demo profile label mismatch");
