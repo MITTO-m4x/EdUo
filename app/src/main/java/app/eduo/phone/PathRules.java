@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 
 import java.util.ArrayList;
 import java.util.Collections;
