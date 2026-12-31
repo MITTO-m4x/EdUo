@@ -133,15 +133,15 @@ Your device belongs to you. Your permissions should remain under your control.
 
 EdUo includes a permission-based approach to device interaction:
 
-- 🔓 No root access required
-- 📁 Restricted folder access
-- 🛡️ Android-managed storage permissions
-- 🔐 Encrypted API credential storage
-- ✋ Protected operations require confirmation
-- 🗝️ Individual API key removal
-- ⏱️ Configurable execution limits
-- 🚫 Ability to revoke folder access
-- ⏹️ Stop controls for active tasks
+-  No root access required
+-  Restricted folder access
+-  Android-managed storage permissions
+-  Encrypted API credential storage
+-  Protected operations require confirmation
+-  Individual API key removal
+-  Configurable execution limits
+-  Ability to revoke folder access
+-  Stop controls for active tasks
 
 > [!IMPORTANT]
 > When using an external AI provider, conversation content and information accessed by the agent may be sent to that provider. Only grant permissions and share information you trust.
@@ -161,7 +161,7 @@ EdUo includes a permission-based approach to device interaction:
 9. Enable the device tools you want to use.
 10. Start chatting with your AI agent.
 
-**You're ready to go.** 🚀
+**You're ready to go.** 
 
 ---
 
@@ -171,11 +171,11 @@ Need assistance? Encountered an issue? Have an idea for improving EdUo?
 
 | Category | Description |
 | :--- | :--- |
-| 🐞 Bug Reports | Report crashes, unexpected behavior, and errors. |
-| ⚙️ Configuration Help | Get assistance with providers, models, and permissions. |
-| 💡 Feature Requests | Suggest new capabilities and improvements. |
-| 💬 General Support | Ask questions about using EdUo. |
-| 📱 Compatibility | Report device-specific or Android compatibility issues. |
+|  Bug Reports | Report crashes, unexpected behavior, and errors. |
+|  Configuration Help | Get assistance with providers, models, and permissions. |
+|  Feature Requests | Suggest new capabilities and improvements. |
+|  General Support | Ask questions about using EdUo. |
+|  Compatibility | Report device-specific or Android compatibility issues. |
 
 ### Reporting an Issue
 
@@ -236,7 +236,7 @@ To help us understand and resolve your problem faster, please include:
 
 <br>
 
-**MITTO Neo Studio**
+**MITTO,Neo Studio**
 <br>
 <sub>Designed with Vision. Built for Innovation.</sub>
 
