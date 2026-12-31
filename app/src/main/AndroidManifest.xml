@@ -12,12 +12,15 @@
             <data android:scheme="https" />
         </intent>
     </queries>
-    <application android:label="Madar" android:theme="@style/AppTheme"
+    <application android:label="EdUo" android:theme="@style/AppTheme"
         android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher"
         android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="false" android:localeConfig="@xml/locales_config" android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name="app.eduo.phone.SettingsActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name="app.eduo.phone.MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
