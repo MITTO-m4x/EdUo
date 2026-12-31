@@ -11,5 +11,5 @@ find app/src/main/java tests -name '*.java' | sort > build/tests/sources.txt
 javac --release 8 -encoding UTF-8 -cp "$ANDROID_JAR:$GSON_JAR" -d build/tests @build/tests/sources.txt
 for test in tests/*Test.java; do
     [ -f "$test" ] || continue
-    java -ea -cp "build/tests:$GSON_JAR:$ANDROID_JAR" "app.madar.phone.$(basename "$test" .java)"
+    java -ea -cp "build/tests:$GSON_JAR:$ANDROID_JAR" "app.eduo.phone.$(basename "$test" .java)"
 done
