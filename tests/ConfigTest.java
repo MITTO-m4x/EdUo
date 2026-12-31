@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 public final class ConfigTest {
     private static int count;
     private static void ok(boolean value) { if (!value) throw new AssertionError("check "+count); count++; }
