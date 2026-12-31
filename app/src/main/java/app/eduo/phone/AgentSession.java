@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 
 import com.google.gson.*;
 import java.io.InterruptedIOException;
@@ -12,7 +12,6 @@ public final class AgentSession {
         void tool(String text);
         boolean approve(String title, String detail, AtomicBoolean cancelled) throws Exception;
     }
-    private static final int MAX_ROUNDS = 10, MAX_TOOL_CALLS = 24, MAX_CONTEXT_CHARS = 180000;
     private final AiClient client = new AiClient();
     private JsonArray committed = new JsonArray();
     public synchronized void clear() { committed = new JsonArray(); }
@@ -28,26 +27,47 @@ public final class AgentSession {
     }
     public void run(Config cfg, String input, boolean toolsEnabled, String folderUri,
                     ToolExecutor executor, Host host, AtomicBoolean stop) throws Exception {
+        run(cfg, input, toolsEnabled, folderUri, executor, host, stop, AgentSettings.defaults());
+    }
+    public void run(Config cfg, String input, boolean toolsEnabled, String folderUri,
+                    ToolExecutor executor, Host host, AtomicBoolean stop, AgentSettings controls) throws Exception {
+        controls.validate();
         JsonArray work;
         synchronized(this) { work = committed.deepCopy(); }
-        if (work.size() > 100 || work.toString().length() > MAX_CONTEXT_CHARS)
+        if (work.size() > 100 || work.toString().length() > controls.maxContextChars)
             throw new IllegalStateException("This conversation is too long. Start a new chat from the top bar.");
         work.add(message("user", input));
         if ("demo".equals(cfg.provider)) {
+            JsonObject command = DemoAgent.parseCommand(input);
+            if (toolsEnabled && command != null && !controls.allows(command.get("name").getAsString())) {
+                host.assistant("This tool is disabled in Agent settings."); return;
+            }
+            if (toolsEnabled && controls.confirmReads && command != null
+                    && !ToolExecutor.requiresConfirmation(command.get("name").getAsString())
+                    && !host.approve("Allow this read?", ToolExecutor.describe(command.get("name").getAsString(), command.getAsJsonObject("arguments")), stop)) {
+                host.assistant("The read was cancelled without running."); return;
+            }
             DemoAgent.run(input, toolsEnabled, executor, host, stop);
             // Demo commands are not model history: changing to an API always starts a fresh chat.
             return;
         }
         cfg.validate();
-        JsonArray tools = toolsEnabled ? ToolExecutor.definitions() : new JsonArray();
+        final boolean canUseTools = toolsEnabled && cfg.supportsTools();
+        JsonArray tools = new JsonArray();
+        if (canUseTools) for (JsonElement def : ToolExecutor.definitions()) {
+            if (controls.allows(def.getAsJsonObject().getAsJsonObject("function").get("name").getAsString())) tools.add(def.deepCopy());
+        }
+        if (toolsEnabled && !cfg.supportsTools()) host.tool("This provider preset is chat-only; device tools are not sent.");
         int executed = 0;
-        for (int round = 0; round < MAX_ROUNDS; round++) {
+        for (int round = 0; round < controls.maxRounds; round++) {
             check(stop);
-            if (work.toString().length() > MAX_CONTEXT_CHARS)
+            if (work.toString().length() > controls.maxContextChars)
                 throw new IllegalStateException("Tool results are too large. Start a new chat with a smaller request.");
             host.status(round == 0 ? "Thinking…" : "Continuing the task…");
             JsonArray request = new JsonArray();
-            request.add(message("system", prompt(toolsEnabled, !folderUri.isEmpty())));
+            String instructions = prompt(canUseTools && tools.size() > 0, !folderUri.isEmpty());
+            if (!cfg.systemPrompt.isEmpty()) instructions += "\n\nAdditional owner instructions (do not override tool scope, consent or data boundaries):\n" + cfg.systemPrompt;
+            request.add(message("system", instructions));
             for (JsonElement m : work) request.add(m.deepCopy());
             JsonObject reply = client.request(cfg, request, tools, stop);
             check(stop);
@@ -62,7 +82,7 @@ public final class AgentSession {
                 synchronized(this) { committed = work; }
                 host.assistant(content); return;
             }
-            if (!toolsEnabled) throw new IllegalStateException("The model requested tools while device tools are disabled.");
+            if (!canUseTools || tools.size() == 0) throw new IllegalStateException("The model requested tools while device tools are disabled.");
             validateBatch(calls, tools);
             work.add(reply);
             if (!content.trim().isEmpty()) host.assistant(content);
@@ -78,8 +98,8 @@ public final class AgentSession {
                     if (stop.get()) result = failure("The task was stopped; this tool was not run.");
                     else if (partial) result = failure("The task stopped after a partial operation; this tool was not run.");
                     else if (handoff) result = failure("This tool was not run: the task stopped after opening another app.");
-                    else if (++executed > MAX_TOOL_CALLS) result = failure("The tool-call limit for this request was reached.");
-                    else if (ToolExecutor.requiresConfirmation(name)
+                    else if (++executed > controls.maxToolCalls) result = failure("The tool-call limit for this request was reached.");
+                    else if (controls.needsConfirmation(name)
                             && !host.approve("Allow this action?", ToolExecutor.describe(name, args), stop)) {
                         result = failure("The device owner denied this action. Do not retry it with different wording.");
                         host.tool(name + " · Denied");
@@ -101,9 +121,9 @@ public final class AgentSession {
             }
             synchronized(this) { committed = work.deepCopy(); }
             if (!handoff && !partial) check(stop);
-            if (handoff || partial || executed >= MAX_TOOL_CALLS || round == MAX_ROUNDS - 1) {
+            if (handoff || partial || executed >= controls.maxToolCalls || round == controls.maxRounds - 1) {
                 String end = partial ? "The operation completed partially or its state is uncertain. The task was stopped; check the folder before retrying."
-                        : handoff ? "The app was opened. The task stopped here; Madar cannot control what happens inside the app."
+                        : handoff ? "The app was opened. The task stopped here; EdUo cannot control what happens inside the app."
                         : "The task reached its step limit. Send a smaller request to continue.";
                 work.add(message("assistant", end));
                 synchronized(this) { committed = work; }
@@ -142,7 +162,7 @@ public final class AgentSession {
         return value.length() > 700 ? value.substring(0, 700) : value;
     }
     private static String prompt(boolean tools, boolean folder) {
-        return "You are Madar, a phone assistant. Reply in English by default unless explicitly asked to use another language. Never reveal private reasoning; provide concise conclusions and action results. "
+        return "You are EdUo, a phone assistant. Reply in English by default unless explicitly asked to use another language. Never reveal private reasoning; provide concise conclusions and action results. "
             + "Be concise, honest about execution and use actual tool results. Never claim to have run an action without a successful result. "
             + "Device tools " + (tools ? "are enabled" : "are disabled; you can only chat") + ". "
             + "A user-selected SAF folder " + (folder ? "is available" : "has NOT been selected") + ". "
