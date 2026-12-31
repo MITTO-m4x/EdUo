@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 import com.google.gson.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 public final class AgentSessionTest {
