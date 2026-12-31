@@ -1,114 +1,214 @@
-# EdUo
+✦ EdUo
 
-An Android AI assistant with external-provider profiles, model discovery, advanced generation settings, and permission-scoped phone tools. English interface, Android 8.0+, no root.
+<h1 align="center">EdUo</h1><p align="center">
+  <b>Your Intelligent AI Agent.</b><br>
+  <sub>More than an assistant. A smarter way to control your digital world.</sub>
+</p><p align="center">
+  <a href="https://github.com/MITTO-m4x/EdUo/releases">
+    <img src="https://img.shields.io/badge/Download-Latest%20Release-8A2BE2?style=for-the-badge&logo=android&logoColor=white">
+  </a>
+  <a href="https://github.com/MITTO-m4x/EdUo/issues">
+    <img src="https://img.shields.io/badge/Support-Get%20Help-24292f?style=for-the-badge&logo=github">
+  </a>
+</p><p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-blue?style=flat-square">
+  <img src="https://img.shields.io/badge/Root-Not%20Required-success?style=flat-square">
+  <img src="https://img.shields.io/badge/Version-0.3.0%20Preview-purple?style=flat-square">
+</p>---
 
-[Releases](https://github.com/MITTO-m4x/EdUo/releases)
+◈ Introduction
 
-**Version:** 0.3.0 preview · **Owner:** [MITTO-m4x](https://github.com/MITTO-m4x)
+EdUo is an intelligent AI-powered mobile agent designed to transform your Android device into an interactive digital environment.
 
-## Start here
+Unlike traditional AI assistants that only respond to questions, EdUo is designed to interact with your device and perform supported actions on your behalf.
 
-1. Install EdUo and open **Settings**.
-2. In **Providers**, choose a provider, enter its API key, and review the HTTPS API base URL. You can save an incomplete profile and finish it later.
-3. In **Models**, choose a suggested model or explicitly **Fetch models** from your configured provider, search the results, and select a model. No model-list request is made automatically.
-4. Configure generation limits and optional temperature. Defaults omit temperature to improve compatibility with models that reject it.
-5. Review **Agent** tool permissions and execution limits, then **Save changes**.
-6. Open **Permissions** to choose a folder and enable **Device tools**. The page shows the actual persisted Android read/write grant and supports revocation.
-7. Switch between **Chat**, **Permissions**, and **Settings** without losing the current chat or draft. **Stop** remains available in every tab while a task runs.
+Imagine having an AI assistant that can understand your instructions, navigate available device capabilities, access authorized files, manage documents, launch applications, and help complete everyday tasks.
 
-A ChatGPT/Claude application subscription is not an API key and may not include API credit. Provider model IDs, availability, costs, and tool support vary by account and model. Presets and suggested IDs are starting points, not a claim of successful live integration with every service.
+Simply tell EdUo what you need.
 
-## Settings sections
+Your assistant understands the request, determines the available actions, and works toward completing the task.
 
-| Section | Controls |
-|---|---|
-| Providers | Provider profiles, custom endpoints, API keys, protocol notes, individual key removal |
-| Models | Suggested IDs, explicit live model discovery/search, output tokens, optional temperature, network timeouts |
-| Agent | File-read/write, apps, browser and device-info permissions; confirmation for reads; round/call/context limits; per-profile instructions |
-| Privacy | Encrypted-key information, clear saved keys, export nonsecret saved settings |
-| About | Version, supported protocols, scope and verification limits |
+AI that doesn't just talk. AI that helps you get things done.
 
-The application retains independent provider profiles. Blank API-key input keeps the stored key. Moving an existing key to a different API origin requires entering it again.
+✦ Key Features
 
-## Provider presets
+◈ Intelligent AI Agent
 
-| Profile | Adapter | Default API base |
-|---|---|---|
-| OpenAI | OpenAI chat completions | `https://api.openai.com/v1` |
-| Claude | Anthropic Messages | `https://api.anthropic.com/v1` |
-| Gemini | Native GenerateContent | `https://generativelanguage.googleapis.com/v1beta` |
-| OpenRouter | OpenAI-compatible | `https://openrouter.ai/api/v1` |
-| Groq | OpenAI-compatible | `https://api.groq.com/openai/v1` |
-| DeepSeek | OpenAI-compatible | `https://api.deepseek.com/v1` |
-| Mistral | OpenAI-compatible | `https://api.mistral.ai/v1` |
-| xAI | OpenAI-compatible | `https://api.x.ai/v1` |
-| Together AI | OpenAI-compatible | `https://api.together.xyz/v1` |
-| Fireworks AI | OpenAI-compatible | `https://api.fireworks.ai/inference/v1` |
-| Cerebras | OpenAI-compatible | `https://api.cerebras.ai/v1` |
-| Perplexity | OpenAI-compatible, chat-only preset | `https://api.perplexity.ai` |
-| NVIDIA | OpenAI-compatible | `https://integrate.api.nvidia.com/v1` |
-| Custom OpenAI slots | OpenAI-compatible | Editable trusted HTTPS endpoint |
-| Custom Claude | Anthropic Messages | Editable trusted HTTPS endpoint |
-| Custom Gemini | Native GenerateContent | Editable trusted HTTPS endpoint |
-| Offline demo | Fixed local commands | No provider connection |
+- Natural language interaction.
+- Context-aware conversations.
+- Multi-step task execution.
+- Intelligent tool selection.
+- Custom assistant instructions.
+- Task cancellation and execution controls.
 
-There is no automatic fallback between providers. Each request uses the selected profile and key. A compatible server must implement the corresponding API and model capabilities; arbitrary services are not made compatible merely by entering their URL.
+◈ Device Interaction
 
-### Model discovery
+- Access authorized folders and files.
+- Read and manage supported documents.
+- Create and edit text files.
+- Organize directories.
+- Discover installed applications.
+- Launch supported applications.
+- Open websites through your browser.
+- Retrieve basic device information.
 
-**Fetch models** performs an authenticated read-only models-list request, not a paid chat test. OpenAI-compatible responses, Claude model lists and native Gemini model lists are normalized; results are deduplicated, bounded, and searchable. Gemini entries explicitly lacking GenerateContent support are excluded. Provider pages are limited; a large catalog may be partial. Some providers do not expose a compatible model list; enter a documented model ID manually when necessary.
+◈ Multiple AI Providers
 
-Model discovery does **not** prove inference access, quota, tool compatibility, or model availability for every request. Endpoint, model, and key are editable before saving. Results from an old provider request must not overwrite another profile's selection.
+Connect your preferred AI service and choose the model that fits your needs.
 
-## Agent and tools
+Provider| Availability
+OpenAI| Supported
+Anthropic Claude| Supported
+Google Gemini| Supported
+OpenRouter| Supported
+Groq| Supported
+DeepSeek| Supported
+Mistral| Supported
+xAI| Supported
+Together AI| Supported
+Fireworks AI| Supported
+Cerebras| Supported
+Perplexity| Supported
+NVIDIA| Supported
+Custom Providers| Supported
 
-Available tools: `list_files`, `read_text`, `write_text`, `create_directory`, `list_apps`, `open_app`, `open_url`, `device_info`.
+◈ Advanced AI Configuration
 
-- Files are restricted to the exact folder granted through Android's Storage Access Framework. No arbitrary filesystem or app-private access.
-- Writes, directory creation, app launches and browser launches **always** require confirmation; optional read confirmation adds another gate without weakening mandatory ones.
-- Device tools start disabled, including after changing settings. Per-category permissions filter tools before they are sent to the model and gate offline commands too.
-- Output generation, execution rounds, total tool calls and conversation size are bounded and configurable. Larger limits can increase API usage; nothing runs on launch.
-- File reads: UTF-8 only, maximum 128 KiB, preview up to 32,000 code points. Lists and responses are bounded. Paths cannot traverse outside the selected folder.
-- Stop cancels network work and tool execution. Backgrounding EdUo ends the task. Completed actions are not automatically rolled back.
-- Partial/uncertain writes and provider-renamed new files stop the task instead of being silently retried.
+- Independent provider profiles.
+- Custom API endpoints.
+- API credential management.
+- Model discovery where available.
+- Model search and selection.
+- Generation parameter customization.
+- Configurable response limits.
+- Network timeout settings.
 
-**Opening an app does not grant control inside it.** This preview has no root, shell, accessibility service, screenshot automation, message sending, file deletion, or control of third-party interfaces. Custom instructions do not change those tool boundaries.
+◈ Personalized Agent Settings
 
-## Offline demo commands
+Configure how your assistant operates.
 
-The demo is a deterministic command dispatcher, not an on-device AI model. Command prefixes ignore case; paths and content preserve their original case.
+- Individual tool permissions.
+- File access controls.
+- Application access controls.
+- Browser access controls.
+- Execution limits.
+- Confirmation requirements.
+- Custom agent instructions.
 
-| Command | Action |
-|---|---|
-| `Device info` or `device` | Basic device information |
-| `Apps` | List visible launcher apps |
-| `Files` | List selected folder |
-| `Read notes.txt` | Read a UTF-8 file |
-| `Write notes.txt \| First note` | Create a file, no replacement of existing files |
-| `Mkdir work` | Create a directory |
-| `Open app com.android.settings` | Open a visible launcher package after confirmation |
-| `Open URL https://example.com` | Open a browser after confirmation |
+◈ How EdUo Works
 
-Writing requires the exact ` | ` separator with spaces. Android package names vary; use Apps for actual installed IDs. Agent permissions also apply in demo mode.
+EdUo is designed around a simple interaction model:
 
-## Credentials and data
+1. You give an instruction — Describe what you want in natural language.
+2. The AI understands — Your selected model interprets the request.
+3. The agent plans — Available capabilities are considered.
+4. Actions are requested — The agent uses permitted device tools.
+5. You stay in control — Required confirmations are presented before protected operations.
+6. The result is returned — The assistant reports the outcome.
 
-API keys are encrypted with AES-GCM and Android Keystore. No plaintext fallback, key logging, or application-data backup. Existing profiles and encrypted keys migrate from earlier previews. A key that cannot be decrypted is preserved and reported, not silently removed. You can remove one profile's key or clear all keys.
+The goal is to make interacting with your smartphone feel more natural, direct, and intelligent.
 
-API requests use HTTPS with normal TLS verification and reject redirects. Only trust configured endpoints. In API mode, chat, custom instructions, tool results, and file text read by the agent are sent to the selected provider. Choose folders and instructions accordingly.
+◈ Privacy & Security
 
-Safe settings export is explicit through Android's document picker and contains saved nonsecret configuration, not unsaved form edits, API keys, encrypted credential blobs, or selected-folder URI grants. Review any exported endpoint or custom instructions before sharing. Chat remains in memory and is not exported or persisted by this feature.
+Your device belongs to you. Your permissions should remain under your control.
 
-## Build
+EdUo includes a permission-based approach to device interaction.
 
-```sh
-git clone https://github.com/MITTO-m4x/EdUo.git
-cd EdUo
-./test.sh && ./build.sh
-```
+- No root access required.
+- Restricted folder access.
+- Android-managed storage permissions.
+- Encrypted API credential storage.
+- Protected operations require confirmation.
+- Individual API key removal.
+- Configurable execution limits.
+- Ability to revoke folder access.
+- Stop controls for active tasks.
 
-Requires a JDK, Android SDK API 34, `aapt2`, `d8`, `zipalign`, `apksigner`, `zip`, and Gson 2.10.1. Scripts use installed dependencies without fetching packages. `GSON_JAR` and `ANDROID_JAR` can override discovery; `ANDROID_HOME`/`ANDROID_SDK_ROOT` are supported.
+Important: When using an external AI provider, conversation content and information accessed by the agent may be sent to that provider. Only grant permissions and share information you trust.
 
-Output: `build/EdUo-preview.apk`. A local development key is generated in ignored `.signing`; it is never included in Git or source assets. The visible identity and Java namespace are EdUo. The Android application ID and storage/key identifiers remain stable for compatibility with installed previews and saved credentials. Android Studio/Gradle can use `gradle :app:assembleDebug`; the Termux script is the tested path.
+◈ Getting Started
 
-Tests use local fixtures. Live provider requests, Android Keystore, folder-picker grants, and interactive device behavior require device/account testing.
+Getting started with EdUo takes only a few steps.
+
+1. Download the latest available release.
+2. Install and open EdUo.
+3. Navigate to Settings.
+4. Configure your preferred AI provider.
+5. Enter your API key.
+6. Select an available model.
+7. Open Permissions.
+8. Grant access to your chosen folder.
+9. Enable the device tools you want to use.
+10. Start chatting with your AI agent.
+
+You're ready to go.
+
+◈ Help & Support
+
+Need assistance? Encountered an issue? Have an idea for improving EdUo?
+
+We're here to make the experience better.
+
+Support Categories
+
+Category| Description
+Bug Reports| Report crashes, unexpected behavior, and errors.
+Configuration Help| Get assistance with providers, models, and permissions.
+Feature Requests| Suggest new capabilities and improvements.
+General Support| Ask questions about using EdUo.
+Compatibility| Report device-specific or Android compatibility issues.
+
+Reporting an Issue
+
+To help us understand and resolve your problem faster, please include:
+
+- Application version.
+- Android version.
+- Description of the issue.
+- Steps to reproduce the problem.
+- Screenshots or error messages when available.
+
+Please never include API keys, passwords, or private credentials in your reports.
+
+<p align="center">
+  <a href="https://github.com/MITTO-m4x/EdUo/issues">
+    <img src="https://img.shields.io/badge/OPEN%20A%20SUPPORT%20REQUEST-8A2BE2?style=for-the-badge&logo=github&logoColor=white">
+  </a>
+</p>◈ Important Notes
+
+EdUo is currently in Preview.
+
+Some capabilities depend on the selected AI provider, model, Android version, account availability, and granted permissions.
+
+External AI services may require separate accounts and API usage credits.
+
+Application launching does not automatically provide control over the internal interfaces of third-party applications.
+
+◈ Project Information
+
+Information| Details
+Project| EdUo
+Version| 0.3.0 Preview
+Platform| Android
+Minimum Android| 8.0
+Root Access| Not Required
+Interface| English
+Project Status| Preview
+Owner| MITTO-m4x
+
+<p align="center">
+  <a href="https://github.com/MITTO-m4x/EdUo">Official Repository</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/MITTO-m4x/EdUo/releases">Releases</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/MITTO-m4x/EdUo/issues">Support</a>
+</p>---
+
+<p align="center">
+  <b>EdUo</b><br>
+  <sub>Intelligence Beyond Conversation.</sub>
+</p><p align="center">
+  <b>MITTO Neo Studio</b><br>
+  <sub>Designed with Vision. Built for Innovation.</sub>
+</p>
