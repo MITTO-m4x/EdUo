@@ -21,7 +21,7 @@ sed 's/<manifest xmlns:/<manifest package="app.madar.phone" xmlns:/' app/src/mai
 aapt2 compile --dir app/src/main/res -o "$OUT/resources.zip"
 aapt2 link -I "$ANDROID_JAR" --manifest "$OUT/AndroidManifest.xml" \
     --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 34 \
-    --version-code 2 --version-name 0.1.1 -o "$OUT/resources.apk" "$OUT/resources.zip"
+    --version-code 4 --version-name 0.3.0 -o "$OUT/resources.apk" "$OUT/resources.zip"
 find app/src/main/java "$OUT/gen" -name '*.java' | LC_ALL=C sort > "$OUT/sources.txt"
 javac --release 8 -encoding UTF-8 -Xlint:unchecked -cp "$ANDROID_JAR:$GSON_JAR" \
     -d "$OUT/classes" @"$OUT/sources.txt"
@@ -33,10 +33,11 @@ zipalign -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 if [ ! -f .signing/debug.keystore ]; then
     keytool -genkeypair -noprompt -keystore .signing/debug.keystore -storepass android \
         -keypass android -alias madar-debug -keyalg RSA -keysize 3072 -validity 3650 \
-        -dname 'CN=Madar local preview,O=Madar,C=EG'
+        -dname 'CN=EdUo local preview,O=EdUo,C=EG'
 fi
+# Retain the original key alias so installed previews can update.
 apksigner sign --ks .signing/debug.keystore --ks-key-alias madar-debug \
-    --ks-pass pass:android --key-pass pass:android --out "$PWD/build/Madar-preview.apk" "$OUT/aligned.apk"
-apksigner verify --verbose "$PWD/build/Madar-preview.apk"
-zipalign -c -p 4 "$PWD/build/Madar-preview.apk"
-printf '\nBuilt: %s\n' "$PWD/build/Madar-preview.apk"
+    --ks-pass pass:android --key-pass pass:android --out "$PWD/build/EdUo-preview.apk" "$OUT/aligned.apk"
+apksigner verify --verbose "$PWD/build/EdUo-preview.apk"
+zipalign -c -p 4 "$PWD/build/EdUo-preview.apk"
+printf '\nBuilt: %s\n' "$PWD/build/EdUo-preview.apk"
