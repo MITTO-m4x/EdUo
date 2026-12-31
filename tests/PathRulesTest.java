@@ -1,9 +1,9 @@
-package app.madar.phone;
+package app.eduo.phone;
 
 import java.util.Arrays;
 import java.util.List;
 
-/** Plain-JVM checks: javac -d out PathRules.java PathRulesTest.java; java -cp out app.madar.phone.PathRulesTest. */
+/** Plain-JVM checks: javac -d out PathRules.java PathRulesTest.java; java -cp out app.eduo.phone.PathRulesTest. */
 public final class PathRulesTest {
     private static int assertions;
 
