@@ -1,80 +1,114 @@
-# Madar
+# EdUo
 
-An Android AI assistant with an English interface, multiple API providers, and permission-scoped phone tools.
+An Android AI assistant with external-provider profiles, model discovery, advanced generation settings, and permission-scoped phone tools. English interface, Android 8.0+, no root.
 
-[Download APK](https://github.com/MITTO-m4x/Madar/releases/download/v0.1.1/Madar-v0.1.1.apk) · [Releases](https://github.com/MITTO-m4x/Madar/releases) · [Release source](https://github.com/MITTO-m4x/Madar/releases/download/v0.1.1/Madar-v0.1.1-source.zip)
+[Releases](https://github.com/MITTO-m4x/EdUo/releases)
 
-**Version:** 0.1.1 preview · **Android:** 8.0 or newer · **Owner:** [MITTO-m4x](https://github.com/MITTO-m4x)
+**Version:** 0.3.0 preview · **Owner:** [MITTO-m4x](https://github.com/MITTO-m4x)
 
-## Get started
+## Start here
 
-1. Install the APK and open **Madar**. The interface uses English and a left-to-right layout, independently of the phone's language.
-2. The default **Offline demo** uses fixed commands, not an on-device AI model. Enable **Device tools**, then try `Device info` or `Apps`.
-3. For file operations, tap **Folder**, select a test folder using Android's folder picker, and send `Files` or `Read notes.txt`.
-4. For AI chat, open **Settings**, choose OpenAI, Claude, Gemini, or an OpenAI-compatible provider, and enter your API key and an available model ID.
-5. Enable Device tools again after changing providers. In API mode, chat and tool results, including files the agent reads, are sent to the selected provider.
+1. Install EdUo and open **Settings**.
+2. In **Providers**, choose a provider, enter its API key, and review the HTTPS API base URL. You can save an incomplete profile and finish it later.
+3. In **Models**, choose a suggested model or explicitly **Fetch models** from your configured provider, search the results, and select a model. No model-list request is made automatically.
+4. Configure generation limits and optional temperature. Defaults omit temperature to improve compatibility with models that reject it.
+5. Review **Agent** tool permissions and execution limits, then **Save changes**.
+6. Open **Permissions** to choose a folder and enable **Device tools**. The page shows the actual persisted Android read/write grant and supports revocation.
+7. Switch between **Chat**, **Permissions**, and **Settings** without losing the current chat or draft. **Stop** remains available in every tab while a task runs.
 
-A ChatGPT or Claude app subscription is not an API key and does not necessarily include API credit. Default model IDs are editable suggestions, not a live availability check.
+A ChatGPT/Claude application subscription is not an API key and may not include API credit. Provider model IDs, availability, costs, and tool support vary by account and model. Presets and suggested IDs are starting points, not a claim of successful live integration with every service.
+
+## Settings sections
+
+| Section | Controls |
+|---|---|
+| Providers | Provider profiles, custom endpoints, API keys, protocol notes, individual key removal |
+| Models | Suggested IDs, explicit live model discovery/search, output tokens, optional temperature, network timeouts |
+| Agent | File-read/write, apps, browser and device-info permissions; confirmation for reads; round/call/context limits; per-profile instructions |
+| Privacy | Encrypted-key information, clear saved keys, export nonsecret saved settings |
+| About | Version, supported protocols, scope and verification limits |
+
+The application retains independent provider profiles. Blank API-key input keeps the stored key. Moving an existing key to a different API origin requires entering it again.
+
+## Provider presets
+
+| Profile | Adapter | Default API base |
+|---|---|---|
+| OpenAI | OpenAI chat completions | `https://api.openai.com/v1` |
+| Claude | Anthropic Messages | `https://api.anthropic.com/v1` |
+| Gemini | Native GenerateContent | `https://generativelanguage.googleapis.com/v1beta` |
+| OpenRouter | OpenAI-compatible | `https://openrouter.ai/api/v1` |
+| Groq | OpenAI-compatible | `https://api.groq.com/openai/v1` |
+| DeepSeek | OpenAI-compatible | `https://api.deepseek.com/v1` |
+| Mistral | OpenAI-compatible | `https://api.mistral.ai/v1` |
+| xAI | OpenAI-compatible | `https://api.x.ai/v1` |
+| Together AI | OpenAI-compatible | `https://api.together.xyz/v1` |
+| Fireworks AI | OpenAI-compatible | `https://api.fireworks.ai/inference/v1` |
+| Cerebras | OpenAI-compatible | `https://api.cerebras.ai/v1` |
+| Perplexity | OpenAI-compatible, chat-only preset | `https://api.perplexity.ai` |
+| NVIDIA | OpenAI-compatible | `https://integrate.api.nvidia.com/v1` |
+| Custom OpenAI slots | OpenAI-compatible | Editable trusted HTTPS endpoint |
+| Custom Claude | Anthropic Messages | Editable trusted HTTPS endpoint |
+| Custom Gemini | Native GenerateContent | Editable trusted HTTPS endpoint |
+| Offline demo | Fixed local commands | No provider connection |
+
+There is no automatic fallback between providers. Each request uses the selected profile and key. A compatible server must implement the corresponding API and model capabilities; arbitrary services are not made compatible merely by entering their URL.
+
+### Model discovery
+
+**Fetch models** performs an authenticated read-only models-list request, not a paid chat test. OpenAI-compatible responses, Claude model lists and native Gemini model lists are normalized; results are deduplicated, bounded, and searchable. Gemini entries explicitly lacking GenerateContent support are excluded. Provider pages are limited; a large catalog may be partial. Some providers do not expose a compatible model list; enter a documented model ID manually when necessary.
+
+Model discovery does **not** prove inference access, quota, tool compatibility, or model availability for every request. Endpoint, model, and key are editable before saving. Results from an old provider request must not overwrite another profile's selection.
+
+## Agent and tools
+
+Available tools: `list_files`, `read_text`, `write_text`, `create_directory`, `list_apps`, `open_app`, `open_url`, `device_info`.
+
+- Files are restricted to the exact folder granted through Android's Storage Access Framework. No arbitrary filesystem or app-private access.
+- Writes, directory creation, app launches and browser launches **always** require confirmation; optional read confirmation adds another gate without weakening mandatory ones.
+- Device tools start disabled, including after changing settings. Per-category permissions filter tools before they are sent to the model and gate offline commands too.
+- Output generation, execution rounds, total tool calls and conversation size are bounded and configurable. Larger limits can increase API usage; nothing runs on launch.
+- File reads: UTF-8 only, maximum 128 KiB, preview up to 32,000 code points. Lists and responses are bounded. Paths cannot traverse outside the selected folder.
+- Stop cancels network work and tool execution. Backgrounding EdUo ends the task. Completed actions are not automatically rolled back.
+- Partial/uncertain writes and provider-renamed new files stop the task instead of being silently retried.
+
+**Opening an app does not grant control inside it.** This preview has no root, shell, accessibility service, screenshot automation, message sending, file deletion, or control of third-party interfaces. Custom instructions do not change those tool boundaries.
 
 ## Offline demo commands
 
-Commands are case-insensitive. File paths and written content keep their original case.
+The demo is a deterministic command dispatcher, not an on-device AI model. Command prefixes ignore case; paths and content preserve their original case.
 
-| Command | Result |
+| Command | Action |
 |---|---|
-| `Device info` or `device` | Basic model, Android, locale, and battery information |
-| `Apps` | List visible applications with launcher activities |
-| `Files` | List the selected folder |
-| `Read notes.txt` | Read a UTF-8 text file from the selected folder |
-| `Write notes.txt \| First note` | Create a text file; does not replace existing files in demo mode |
-| `Mkdir work` | Create a child directory |
-| `Open app com.android.settings` | Open a visible launcher application after confirmation |
+| `Device info` or `device` | Basic device information |
+| `Apps` | List visible launcher apps |
+| `Files` | List selected folder |
+| `Read notes.txt` | Read a UTF-8 file |
+| `Write notes.txt \| First note` | Create a file, no replacement of existing files |
+| `Mkdir work` | Create a directory |
+| `Open app com.android.settings` | Open a visible launcher package after confirmation |
 | `Open URL https://example.com` | Open a browser after confirmation |
 
-Use the exact ` | ` separator, with a space on each side, when writing a file. Installed package names differ by device; use `Apps` to find an actual package name. These demo commands run locally; they are not general-purpose natural-language understanding.
+Writing requires the exact ` | ` separator with spaces. Android package names vary; use Apps for actual installed IDs. Agent permissions also apply in demo mode.
 
-## Available tools
+## Credentials and data
 
-- List, read, and write text files, and create directories **only inside the folder selected through Android's Storage Access Framework**.
-- List visible launcher apps, open an app, open an HTTPS link in an external browser, and read basic device information.
-- Confirm every write, directory creation, app launch, and browser launch. The confirmation shows the target and full proposed file content.
-- Device tools start disabled. A visible Stop button cancels ongoing work; moving Madar to the background also stops the task.
-- File reads are limited to 128 KiB with a maximum 32,000-character preview. Directory listings are bounded. Absolute paths, traversal, and binary content are rejected.
-- Agent tasks are limited to 10 rounds and 24 tool calls. Completed changes are not automatically reversed when a task stops.
-- If a document provider changes a new file's name or a write has an uncertain outcome, Madar reports a partial result and stops instead of retrying automatically.
+API keys are encrypted with AES-GCM and Android Keystore. No plaintext fallback, key logging, or application-data backup. Existing profiles and encrypted keys migrate from earlier previews. A key that cannot be decrypted is preserved and reported, not silently removed. You can remove one profile's key or clear all keys.
 
-**Opening an app is not controlling its interface.** This preview does not press buttons, read other apps' private data, run shell commands, request root, or use an accessibility service. It does not delete files or messages. Chat stays in memory; there is no chat database or response streaming.
+API requests use HTTPS with normal TLS verification and reject redirects. Only trust configured endpoints. In API mode, chat, custom instructions, tool results, and file text read by the agent are sent to the selected provider. Choose folders and instructions accordingly.
 
-## Providers and credentials
+Safe settings export is explicit through Android's document picker and contains saved nonsecret configuration, not unsaved form edits, API keys, encrypted credential blobs, or selected-folder URI grants. Review any exported endpoint or custom instructions before sharing. Chat remains in memory and is not exported or persisted by this feature.
 
-Supported adapters: OpenAI Chat Completions, Anthropic Messages, native Gemini GenerateContent, and OpenAI-compatible HTTPS endpoints. AI replies default to English; another response language can be explicitly requested. Tool support depends on the selected model/server.
-
-API keys are encrypted with AES-GCM using Android Keystore. There is no plaintext fallback or application-data backup. An unreadable saved key is preserved and reported; entering a replacement is explicit. Leaving the key field empty keeps the saved key. **Clear all saved API keys** removes credentials, not provider accounts.
-
-API traffic requires HTTPS with normal certificate and hostname validation. Redirects are rejected. Changing the API origin requires re-entering the key rather than silently sending an existing key to a different host. Only use endpoints you trust.
-
-In API mode, enabling tools permits relevant tool results and file content to be included in provider requests. Choose an appropriate folder and avoid private data you do not want sent to the provider.
-
-## Build on Termux
+## Build
 
 ```sh
-git clone https://github.com/MITTO-m4x/Madar.git
-cd Madar
+git clone https://github.com/MITTO-m4x/EdUo.git
+cd EdUo
 ./test.sh && ./build.sh
 ```
 
-Requirements: a Java JDK, Android SDK API 34, `aapt2`, `d8`, `zipalign`, `apksigner`, `zip`, and Gson 2.10.1. The scripts use locally installed dependencies; they do not download packages. Gson is discovered in the Gradle cache or through `GSON_JAR`; set `ANDROID_JAR` to override the SDK platform jar. `ANDROID_HOME` and `ANDROID_SDK_ROOT` are supported.
+Requires a JDK, Android SDK API 34, `aapt2`, `d8`, `zipalign`, `apksigner`, `zip`, and Gson 2.10.1. Scripts use installed dependencies without fetching packages. `GSON_JAR` and `ANDROID_JAR` can override discovery; `ANDROID_HOME`/`ANDROID_SDK_ROOT` are supported.
 
-Build output: `build/Madar-preview.apk`. The script creates a local development signing key under the ignored `.signing` directory. Keys are never included in Git or release source archives. The published preview uses a development certificate, not a store signing key.
+Output: `build/EdUo-preview.apk`. A local development key is generated in ignored `.signing`; it is never included in Git or source assets. The visible identity and Java namespace are EdUo. The Android application ID and storage/key identifiers remain stable for compatibility with installed previews and saved credentials. Android Studio/Gradle can use `gradle :app:assembleDebug`; the Termux script is the tested path.
 
-For a standard Android Studio/Gradle environment, `gradle :app:assembleDebug` is an alternative; the Termux script is the build path tested here.
-
-## Verification and limits
-
-See [verification](docs/VERIFICATION.md) and [release notes](docs/RELEASE_NOTES.md). JVM tests check protocol adapters, tool schemas, settings, path validation, and English application text without calling a live API or performing Android file operations.
-
-**Live provider requests, Android Keystore behavior, SAF operations, and interactive UI execution still require testing on the device.** A successful build and passing JVM tests are not a claim that those runtime checks were performed.
-
-## Updating
-
-Version 0.1.1 keeps the original application ID and preview signing certificate, and increases the Android version code. Install it over the earlier preview to retain existing application settings. Historical release artifacts remain available; use the latest version for the English interface.
+Tests use local fixtures. Live provider requests, Android Keystore, folder-picker grants, and interactive device behavior require device/account testing.
