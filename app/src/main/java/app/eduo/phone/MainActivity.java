@@ -1,6 +1,7 @@
 package app.eduo.phone;
 
 import android.app.*;
+import android.animation.*;
 import android.os.*;
 import android.content.*;
 import android.content.res.Configuration;
@@ -11,14 +12,15 @@ import android.net.Uri;
 import android.text.InputType;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.*;
 import java.util.Locale;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MainActivity extends Activity {
-    private static final int BG = 0xFF080B10, CARD = 0xFF111820, INK = 0xFFF0F5FA,
-        MUTED = 0xFF91A0B3, BLUE = 0xFFA9D8FF, LINE = 0xFF263546, GOLD = 0xFFF3CCA0;
+    private static final int BG = 0xFF080B10, CARD = 0xFF10161D, INK = 0xFFF0F5FA,
+        MUTED = 0xFF9AA7B6, BLUE = 0xFFA9D8FF, LINE = 0xFF25303C, GOLD = 0xFFF3CCA0;
     private static final int FOLDER_REQUEST = 100, AVATAR_REQUEST = 102;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -33,7 +35,9 @@ public final class MainActivity extends Activity {
     private FrameLayout pages, drawer;
     private View scrim;
     private View focusBeforeDrawer;
-    private ImageButton settingsShortcut, drawerClose;
+    private ImageButton settingsShortcut, drawerClose, newChatShortcut, send;
+    private final java.util.Map<View, ValueAnimator> entranceMotions = new java.util.HashMap<>();
+    private ValueAnimator drawerMotion;
     private Bitmap profilePhoto;
     private boolean profilePhotoLoaded;
     private final View[] pageViews = new View[4];
@@ -41,10 +45,10 @@ public final class MainActivity extends Activity {
     private final java.util.List<Button> idleControls = new java.util.ArrayList<>();
     private final java.util.List<ImageView> avatars = new java.util.ArrayList<>();
     private Button revokeFolder, choosePhoto, removePhoto, saveProfile, drawerStop;
-    private int selectedTab;
-    private boolean changingTools, drawerOpen, showingWelcome, profileImporting;
+    private int selectedTab = -1;
+    private boolean changingTools, drawerOpen, showingWelcome, profileImporting, motionPaused;
     private EditText input, profileName;
-    private Button send, stop, options, folder, fresh;
+    private Button stop, options, folder, fresh;
     private Switch tools;
     private volatile boolean alive = true, resumed, busy;
     private volatile AtomicBoolean cancelled = new AtomicBoolean(false);
@@ -82,7 +86,7 @@ public final class MainActivity extends Activity {
     }
     private TextView text(String value, int size, int color) {
         TextView t = new TextView(this); t.setText(value); t.setTextColor(color); t.setTextSize(size);
-        t.setFontFeatureSettings("kern"); t.setLineSpacing(dp(3), 1f); return t;
+        t.setFontFeatureSettings("kern"); t.setLineSpacing(dp(4), 1f); return t;
     }
     private TextView heading(String value, int size) {
         TextView t = text(value, size, INK); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); return t;
@@ -99,12 +103,13 @@ public final class MainActivity extends Activity {
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); b.setLetterSpacing(.01f);
         b.setTextColor(accent ? BG : INK); b.setMinHeight(dp(48)); b.setMinimumHeight(dp(48));
         b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(16), dp(8), dp(16), dp(8));
-        b.setBackground(touchBackground(accent ? BLUE : CARD, 16, accent ? 0 : LINE)); return b;
+        b.setStateListAnimator(null);
+        b.setBackground(touchBackground(accent ? BLUE : 0xFF17202A, 14, 0)); return b;
     }
     private ImageButton iconButton(String label, String icon) {
         ImageButton b = new ImageButton(this); b.setContentDescription(label);
         b.setImageDrawable(new Icon(icon, INK)); b.setPadding(dp(12), dp(12), dp(12), dp(12));
-        b.setBackground(touchBackground(CARD, 16, LINE));
+        b.setStateListAnimator(null); b.setBackground(touchBackground(Color.TRANSPARENT, 14, 0));
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48))); return b;
     }
     private ImageView avatar(int size) {
@@ -115,7 +120,7 @@ public final class MainActivity extends Activity {
     }
     private LinearLayout card(LinearLayout parent, String title, String detail) {
         LinearLayout box = vertical(); box.setPadding(dp(20), dp(20), dp(20), dp(20));
-        box.setBackground(background(CARD, 24, LINE)); box.addView(heading(title, 19));
+        box.setBackground(background(CARD, 20, 0)); box.addView(heading(title, 19));
         if (!detail.isEmpty()) {
             TextView note = text(detail, 13, MUTED); note.setPadding(0, dp(8), 0, dp(12)); box.addView(note);
         }
@@ -139,26 +144,24 @@ public final class MainActivity extends Activity {
         FrameLayout shell = new FrameLayout(this); shell.setBackgroundColor(BG);
         shell.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); setContentView(shell);
         contentRoot = vertical(); contentRoot.setBackgroundColor(BG);
-        contentRoot.setPadding(dp(20), dp(10), dp(20), dp(8));
+        contentRoot.setPadding(dp(18), dp(6), dp(18), dp(6));
         shell.addView(contentRoot, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout brand = row();
         ImageButton menu = iconButton("Open navigation menu", "menu"); menu.setOnClickListener(v -> openDrawer()); brand.addView(menu);
-        LinearLayout title = vertical(); title.setPadding(dp(14), 0, dp(8), 0);
-        title.addView(heading("EdUo", 25));
-        title.addView(text("A little space. A lot of possibility.", 10, MUTED));
-        brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageView topAvatar = avatar(48); topAvatar.setContentDescription("Open your local profile");
-        topAvatar.setOnClickListener(v -> selectTab(3)); brand.addView(topAvatar); contentRoot.addView(brand);
-        LinearLayout connectionBar = row(); connectionBar.setPadding(dp(2), dp(16), dp(2), dp(10));
-        TextView dot = text("●", 9, BLUE); connectionBar.addView(dot);
-        subtitle = text("", 12, MUTED); subtitle.setSingleLine(true); subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        subtitle.setPadding(dp(8), 0, 0, 0); connectionBar.addView(subtitle, new LinearLayout.LayoutParams(0, -2, 1));
-        contentRoot.addView(connectionBar);
-        pages = new FrameLayout(this); contentRoot.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout title = vertical(); title.setPadding(dp(12), 0, dp(12), 0);
+        title.addView(heading("EdUo", 23));
+        subtitle = text("", 11, MUTED); subtitle.setSingleLine(true); subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.addView(subtitle); brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        newChatShortcut = iconButton("New chat", "plus");
+        newChatShortcut.setOnClickListener(v -> { if (!busy) { resetConversation(); selectTab(0); } });
+        brand.addView(newChatShortcut); contentRoot.addView(brand);
+        pages = new FrameLayout(this);
+        LinearLayout.LayoutParams pagesLp = new LinearLayout.LayoutParams(-1, 0, 1); pagesLp.topMargin = dp(10);
+        contentRoot.addView(pages, pagesLp);
         buildChat(); buildPermissions(); buildSettingsPage(); buildAccount();
         LinearLayout taskBar = row(); taskBar.setPadding(dp(2), dp(6), 0, 0);
         status = text("Ready", 11, MUTED); taskBar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        taskBar.addView(text("EdUo · 0.4.0", 10, MUTED));
+        taskBar.addView(text("EdUo · 0.5.0", 10, MUTED));
         stop = button("Stop", false); stop.setTextColor(GOLD); stop.setVisibility(View.GONE);
         stop.setOnClickListener(v -> cancelRunning(true)); taskBar.addView(stop); contentRoot.addView(taskBar);
         buildDrawer(shell); selectTab(0);
@@ -166,20 +169,22 @@ public final class MainActivity extends Activity {
     private void buildChat() {
         LinearLayout chat = vertical(); pageViews[0] = chat; pages.addView(chat, new FrameLayout.LayoutParams(-1, -1));
         scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false);
-        scroll.setVerticalScrollBarEnabled(false); scroll.setPadding(0, dp(6), 0, dp(12));
+        scroll.setVerticalScrollBarEnabled(false); scroll.setPadding(0, dp(6), 0, dp(16));
         history = vertical(); scroll.addView(history, new ScrollView.LayoutParams(-1, -2));
         chat.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout composer = row(); composer.setGravity(Gravity.BOTTOM);
-        composer.setPadding(dp(4), dp(4), dp(4), dp(4)); composer.setBackground(background(CARD, 24, LINE));
+        composer.setPadding(dp(6), dp(6), dp(6), dp(6)); composer.setBackground(background(CARD, 24, LINE));
         input = new EditText(this); input.setTextColor(INK); input.setHintTextColor(MUTED);
-        input.setTextSize(15); input.setHint("Ask EdUo anything…"); input.setMaxLines(5); input.setMinLines(1);
+        input.setTextSize(16); input.setHint("Ask EdUo anything…"); input.setMaxLines(5); input.setMinLines(1);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setBackgroundColor(Color.TRANSPARENT); input.setPadding(dp(12), dp(12), dp(8), dp(12));
         input.setContentDescription("Your message to EdUo"); input.setSaveEnabled(false);
+        input.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG); input.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12000)});
         composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        send = button("Send", true); send.setContentDescription("Send message");
+        send = iconButton("Send", "send"); send.setContentDescription("Send message");
+        send.setImageDrawable(new Icon("send", BG)); send.setBackground(touchBackground(BLUE, 17, 0));
         composer.addView(send); chat.addView(composer); send.setOnClickListener(v -> send());
     }
     private void buildPermissions() {
@@ -219,7 +224,7 @@ public final class MainActivity extends Activity {
         action(preferences, "Privacy and saved keys", () -> showSettings("PRIVACY"));
         LinearLayout personal = card(body, "Your profile", "A photo and a name, just for this device. No sign-in required.");
         action(personal, "Personalize your profile", () -> selectTab(3));
-        LinearLayout about = card(body, "EdUo 0.4.0", "A calmer workspace. Built for your phone.");
+        LinearLayout about = card(body, "EdUo 0.5.0", "A calmer workspace. Built for your phone.");
         action(about, "About EdUo", () -> showSettings("ABOUT"));
     }
     private void buildAccount() {
@@ -296,6 +301,62 @@ public final class MainActivity extends Activity {
         tabButtons[index] = b; b.setOnClickListener(v -> selectTab(index));
     }
     private int drawerWidth() { return Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(36)); }
+    private boolean motionEnabled() { return alive && !motionPaused && ValueAnimator.areAnimatorsEnabled(); }
+    private void enter(View view, long delay, int distance) {
+        ValueAnimator previous = entranceMotions.get(view);
+        if (previous != null) previous.cancel();
+        if (!motionEnabled()) { view.setAlpha(1f); view.setTranslationY(0f); return; }
+        ValueAnimator motion = ValueAnimator.ofFloat(0f, 1f); entranceMotions.put(view, motion);
+        view.setAlpha(0f); view.setTranslationY(dp(distance));
+        motion.setStartDelay(delay); motion.setDuration(220); motion.setInterpolator(new DecelerateInterpolator(1.5f));
+        motion.addUpdateListener(frame -> {
+            float progress = (float)frame.getAnimatedValue();
+            view.setAlpha(progress); view.setTranslationY(dp(distance) * (1f - progress));
+        });
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                view.setAlpha(1f); view.setTranslationY(0f);
+                if (entranceMotions.get(view) == motion) entranceMotions.remove(view);
+            }
+        });
+        motion.start();
+    }
+    private void finishDrawerClose() {
+        drawer.setVisibility(View.GONE);
+        if (focusBeforeDrawer != null && focusBeforeDrawer.isShown()) focusBeforeDrawer.requestFocus();
+        focusBeforeDrawer = null;
+    }
+    private void animateDrawer(boolean opening) {
+        if (drawerMotion != null) { drawerMotion.removeAllListeners(); drawerMotion.cancel(); drawerMotion = null; }
+        final float target = opening ? 0f : -drawerWidth();
+        if (!motionEnabled()) {
+            drawerPanel.setTranslationX(target); scrim.setAlpha(opening ? 1f : 0f);
+            if (!opening) finishDrawerClose(); return;
+        }
+        final float from = drawerPanel.getTranslationX(), fromAlpha = scrim.getAlpha();
+        ValueAnimator motion = ValueAnimator.ofFloat(0f, 1f); drawerMotion = motion;
+        motion.setDuration(opening ? 210 : 170); motion.setInterpolator(new DecelerateInterpolator(1.5f));
+        motion.addUpdateListener(frame -> {
+            float progress = (float)frame.getAnimatedValue();
+            drawerPanel.setTranslationX(from + (target - from) * progress);
+            scrim.setAlpha(fromAlpha + ((opening ? 1f : 0f) - fromAlpha) * progress);
+        });
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (drawerMotion == motion) { drawerMotion = null; if (!drawerOpen) finishDrawerClose(); }
+            }
+        });
+        motion.start();
+    }
+    private void cancelMotions() {
+        for (ValueAnimator motion : new java.util.ArrayList<>(entranceMotions.values())) motion.cancel();
+        entranceMotions.clear();
+        if (drawerMotion != null) { drawerMotion.removeAllListeners(); drawerMotion.cancel(); drawerMotion = null; }
+        if (drawerPanel != null) {
+            drawerPanel.setTranslationX(drawerOpen ? 0f : -drawerWidth()); scrim.setAlpha(drawerOpen ? 1f : 0f);
+            if (!drawerOpen && drawer.getVisibility() == View.VISIBLE) finishDrawerClose();
+        }
+    }
     private void hideKeyboard() {
         InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
@@ -304,30 +365,22 @@ public final class MainActivity extends Activity {
         if (drawerOpen) return; drawerOpen = true; hideKeyboard();
         focusBeforeDrawer = getCurrentFocus();
         contentRoot.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        drawerPanel.animate().cancel(); scrim.animate().cancel();
+        if (drawer.getVisibility() != View.VISIBLE) { drawerPanel.setTranslationX(-drawerWidth()); scrim.setAlpha(0f); }
         drawer.setVisibility(View.VISIBLE); drawer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         contentRoot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        drawerPanel.setTranslationX(-drawerWidth()); scrim.setAlpha(0f);
-        drawerPanel.animate().translationX(0).setDuration(190).start(); scrim.animate().alpha(1f).setDuration(190).start();
+        animateDrawer(true);
         drawerClose.requestFocus();
         drawerPanel.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
     }
     private void closeDrawer() {
         if (!drawerOpen) return; drawerOpen = false;
-        drawerPanel.animate().cancel(); scrim.animate().cancel();
         contentRoot.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
         contentRoot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         drawer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        drawerPanel.animate().translationX(-drawerWidth()).setDuration(170).withEndAction(() -> {
-            if (!drawerOpen) {
-                drawer.setVisibility(View.GONE);
-                if (focusBeforeDrawer != null && focusBeforeDrawer.isShown()) focusBeforeDrawer.requestFocus();
-                focusBeforeDrawer = null;
-            }
-        }).start();
-        scrim.animate().alpha(0f).setDuration(170).start();
+        animateDrawer(false);
     }
     private void selectTab(int index) {
+        boolean changed = selectedTab >= 0 && selectedTab != index;
         selectedTab = index;
         for (int i = 0; i < pageViews.length; i++) {
             boolean active = i == index; pageViews[i].setVisibility(active ? View.VISIBLE : View.GONE);
@@ -337,9 +390,10 @@ public final class MainActivity extends Activity {
                 tab.setSelected(active);
             }
         }
-        settingsShortcut.setBackground(touchBackground(index == 2 ? 0xFF172C3E : CARD, 16, LINE));
+        settingsShortcut.setBackground(touchBackground(index == 2 ? 0xFF172C3E : Color.TRANSPARENT, 14, 0));
         settingsShortcut.setSelected(index == 2);
         if (index != 0) hideKeyboard(); closeDrawer(); refreshLabels();
+        if (changed) enter(pageViews[index], 0, 8);
     }
     @Override public void onConfigurationChanged(Configuration cfg) {
         super.onConfigurationChanged(cfg);
@@ -361,21 +415,59 @@ public final class MainActivity extends Activity {
     }
     private void welcome() {
         showingWelcome = true;
-        LinearLayout hero = vertical(); hero.setPadding(dp(6), dp(30), dp(6), dp(24));
-        TextView eyebrow = text("A LITTLE CLARITY, EVERY DAY", 10, BLUE); eyebrow.setLetterSpacing(.12f); hero.addView(eyebrow);
-        TextView title = heading("Good ideas\nstart here.", 36); title.setLineSpacing(0, 1f); title.setPadding(0, dp(16), 0, dp(12)); hero.addView(title);
-        hero.addView(text("Ask a question. Make a plan.\nFind your next step.", 15, MUTED)); history.addView(hero);
+        LinearLayout hero = vertical(); hero.setPadding(dp(6), dp(30), dp(6), dp(26));
+        ImageView mark = new ImageView(this); mark.setImageDrawable(new Icon("spark", BLUE));
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hero.addView(mark, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        TextView title = text("Where shall\nwe begin?", 37, INK);
+        title.setTypeface(Typeface.create("serif", Typeface.NORMAL)); title.setLineSpacing(0, 1.04f);
+        title.setPadding(0, dp(18), 0, dp(14)); hero.addView(title);
+        hero.addView(text("A question, a plan, a little inspiration.\nMake room for what matters to you.", 15, MUTED));
+        history.addView(hero); enter(hero, 0, 10);
         String[] labels = "demo".equals(config.provider) ? new String[]{"Device info", "Apps", "Files"}
             : new String[]{"Plan my day", "Explain a topic", "Help with a task"};
-        for (String label : labels) {
-            Button b = button(label, false); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            b.setCompoundDrawablesWithIntrinsicBounds(new Icon("plus", BLUE), null, null, null); b.setCompoundDrawablePadding(dp(12));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52)); lp.bottomMargin = dp(10); history.addView(b, lp);
+        SuggestionLayout suggestions = new SuggestionLayout();
+        for (int i = 0; i < labels.length; i++) {
+            final String label = labels[i];
+            Button b = button(label, false); b.setTextSize(13); b.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            b.setTextColor(MUTED); b.setPadding(dp(14), dp(8), dp(14), dp(8));
+            b.setBackground(touchBackground(Color.TRANSPARENT, 16, LINE));
+            suggestions.addView(b, new ViewGroup.LayoutParams(-2, -2)); enter(b, 45L + i * 35L, 6);
             b.setOnClickListener(v -> { input.setText(label); input.setSelection(input.length()); input.requestFocus(); });
         }
-        TextView note = text("demo".equals(config.provider) ? "Try the offline demo, or choose a provider in Settings.\nDevice tools can be enabled from Permissions."
-            : "Replies use your selected provider. Review Permissions before enabling tools.", 11, MUTED);
-        note.setPadding(dp(4), dp(6), dp(4), dp(18)); history.addView(note);
+        history.addView(suggestions, new LinearLayout.LayoutParams(-1, -2));
+        TextView note = text("demo".equals(config.provider) ? "An offline space to try things out. Choose a provider in Settings when you're ready."
+            : "Replies use your selected provider. Your permissions stay in your hands.", 11, MUTED);
+        note.setPadding(dp(6), dp(18), dp(6), dp(18)); history.addView(note); enter(note, 130, 4);
+    }
+    /** A few suggestion buttons wrap naturally on narrow screens and with larger system text. */
+    private final class SuggestionLayout extends ViewGroup {
+        SuggestionLayout() { super(MainActivity.this); }
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int available = Math.max(0, MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight());
+            int usedWidth = 0, rowHeight = 0, height = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i); if (child.getVisibility() == GONE) continue;
+                child.measure(MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int width = child.getMeasuredWidth();
+                if (usedWidth > 0 && usedWidth + dp(8) + width > available) {
+                    height += rowHeight + dp(8); usedWidth = 0; rowHeight = 0;
+                }
+                usedWidth += (usedWidth > 0 ? dp(8) : 0) + width; rowHeight = Math.max(rowHeight, child.getMeasuredHeight());
+            }
+            setMeasuredDimension(resolveSize(available + getPaddingLeft() + getPaddingRight(), widthSpec),
+                resolveSize(height + rowHeight + getPaddingTop() + getPaddingBottom(), heightSpec));
+        }
+        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int x = getPaddingLeft(), y = getPaddingTop(), rowHeight = 0;
+            int edge = right - left - getPaddingRight();
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i); if (child.getVisibility() == GONE) continue;
+                int width = child.getMeasuredWidth(), height = child.getMeasuredHeight();
+                if (x > getPaddingLeft() && x + width > edge) { x = getPaddingLeft(); y += rowHeight + dp(8); rowHeight = 0; }
+                child.layout(x, y, x + width, y + height); x += width + dp(8); rowHeight = Math.max(rowHeight, height);
+            }
+        }
     }
     private void refreshLabels() {
         subtitle.setText(config.displayName() + (config.model.isEmpty() ? "" : " · " + config.model));
@@ -432,16 +524,21 @@ public final class MainActivity extends Activity {
             while (history.getChildCount() > 60) history.removeViewAt(0); renderedMessages = 60;
         }
         boolean mine = "You".equals(who);
-        LinearLayout bubble = vertical(); bubble.setPadding(dp(16), dp(14), dp(16), dp(16));
-        bubble.setBackground(background(mine ? 0xFF172F43 : CARD, 22, mine ? 0xFF2E4B63 : LINE));
-        TextView by = text(who, 11, accent); by.setTypeface(Typeface.DEFAULT, Typeface.BOLD); bubble.addView(by);
+        LinearLayout bubble = vertical();
+        bubble.setPadding(dp(mine ? 16 : 4), dp(mine ? 12 : 10), dp(mine ? 16 : 4), dp(mine ? 14 : 18));
+        if (mine) bubble.setBackground(background(0xFF172936, 20, 0));
+        TextView by = text(who, 11, accent); by.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); bubble.addView(by);
         String visible = message.length() > 36000 ? message.substring(0, 36000) + "\n[Display truncated]" : message;
-        TextView body = text(visible, 15, INK); body.setTextIsSelectable(true); body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        body.setMaxWidth(Math.max(dp(160), getResources().getDisplayMetrics().widthPixels - dp(104)));
-        body.setSaveEnabled(false); body.setPadding(0, dp(6), 0, 0); bubble.addView(body);
+        TextView body = text(visible, 16, INK); body.setTextIsSelectable(true);
+        body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG); body.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
+        body.setLineSpacing(dp(6), 1f); body.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
+        if (Build.VERSION.SDK_INT >= 28) body.setFallbackLineSpacing(true);
+        if (mine) body.setMaxWidth(Math.max(dp(120), getResources().getDisplayMetrics().widthPixels - dp(92)));
+        body.setSaveEnabled(false); body.setPadding(0, dp(5), 0, 0); bubble.addView(body);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(mine ? -2 : -1, -2);
-        lp.gravity = mine ? Gravity.END : Gravity.START; lp.bottomMargin = dp(12);
-        history.addView(bubble, lp); scroll.post(() -> { if (alive) scroll.fullScroll(View.FOCUS_DOWN); });
+        lp.gravity = mine ? Gravity.END : Gravity.START; lp.bottomMargin = dp(mine ? 14 : 20);
+        history.addView(bubble, lp); enter(bubble, 0, mine ? 6 : 9);
+        scroll.post(() -> { if (alive) scroll.fullScroll(View.FOCUS_DOWN); });
     }
     private final class Icon extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -454,6 +551,8 @@ public final class MainActivity extends Activity {
                 case "menu": canvas.drawLine(4, 7, 20, 7, paint); canvas.drawLine(4, 12, 16, 12, paint); canvas.drawLine(4, 17, 20, 17, paint); break;
                 case "close": canvas.drawLine(6, 6, 18, 18, paint); canvas.drawLine(18, 6, 6, 18, paint); break;
                 case "plus": canvas.drawLine(12, 5, 12, 19, paint); canvas.drawLine(5, 12, 19, 12, paint); break;
+                case "send": canvas.drawLine(12, 19, 12, 5, paint); p.moveTo(6, 11); p.lineTo(12, 5); p.lineTo(18, 11); canvas.drawPath(p, paint); break;
+                case "spark": p.moveTo(12, 2); p.cubicTo(12, 8, 16, 12, 22, 12); p.cubicTo(16, 12, 12, 16, 12, 22); p.cubicTo(12, 16, 8, 12, 2, 12); p.cubicTo(8, 12, 12, 8, 12, 2); canvas.drawPath(p, paint); break;
                 case "person": canvas.drawCircle(12, 8, 3.5f, paint); p.moveTo(5, 21); p.lineTo(5, 19); p.cubicTo(5, 12, 19, 12, 19, 19); p.lineTo(19, 21); canvas.drawPath(p, paint); break;
                 case "chat": p.moveTo(5, 4); p.lineTo(19, 4); p.quadTo(21, 4, 21, 6); p.lineTo(21, 15); p.quadTo(21, 17, 19, 17); p.lineTo(10, 17); p.lineTo(4, 21); p.lineTo(4, 17); p.quadTo(3, 17, 3, 15); p.lineTo(3, 6); p.quadTo(3, 4, 5, 4); canvas.drawPath(p, paint); canvas.drawLine(7, 9, 17, 9, paint); canvas.drawLine(7, 13, 13, 13, paint); break;
                 case "shield": p.moveTo(12, 3); p.lineTo(20, 6); p.lineTo(20, 12); p.cubicTo(20, 17, 16, 20, 12, 22); p.cubicTo(8, 20, 4, 17, 4, 12); p.lineTo(4, 6); p.close(); canvas.drawPath(p, paint); p.reset(); p.moveTo(8, 12); p.lineTo(11, 15); p.lineTo(16, 9); canvas.drawPath(p, paint); break;
@@ -474,7 +573,7 @@ public final class MainActivity extends Activity {
     private void setBusy(boolean value) {
         busy = value; send.setVisibility(value ? View.GONE : View.VISIBLE); stop.setVisibility(value ? View.VISIBLE : View.GONE);
         for (Button control : idleControls) control.setEnabled(!value);
-        tools.setEnabled(!value); input.setEnabled(!value); refreshLabels();
+        tools.setEnabled(!value); input.setEnabled(!value); newChatShortcut.setEnabled(!value); refreshLabels();
         drawerStop.setVisibility(value ? View.VISIBLE : View.GONE);
         drawerStatus.setVisibility(value ? View.VISIBLE : View.GONE);
         drawerStatus.setText(value ? "A task is running. You can stop it here." : "");
@@ -613,7 +712,7 @@ public final class MainActivity extends Activity {
         return secret == null || secret.isEmpty() ? value : value.replace(secret, "[API key hidden]");
     }
     @Override protected void onResume() {
-        super.onResume(); resumed = true;
+        super.onResume(); resumed = true; motionPaused = false;
         if (settings != null && folderInfo != null) { profilePhotoLoaded = false; refreshLabels(); }
     }
     @Override public void onBackPressed() {
@@ -621,10 +720,10 @@ public final class MainActivity extends Activity {
         if (selectedTab != 0) { selectTab(0); return; }
         super.onBackPressed();
     }
-    @Override protected void onPause() { resumed=false; super.onPause(); }
+    @Override protected void onPause() { resumed=false; motionPaused=true; cancelMotions(); super.onPause(); }
     @Override protected void onStop() { cancelRunning(false); super.onStop(); }
     @Override protected void onDestroy() {
-        alive=false; cancelled.set(true); session.cancel(); dismissApproval();
+        alive=false; cancelMotions(); cancelled.set(true); session.cancel(); dismissApproval();
         if (profile != null) profile.cancelPendingImports();
         photoWorker.shutdownNow(); worker.shutdownNow(); ui.removeCallbacksAndMessages(null); super.onDestroy();
     }
