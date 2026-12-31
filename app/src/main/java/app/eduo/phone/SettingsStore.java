@@ -101,6 +101,7 @@ public final class SettingsStore {
                 metadata.readTimeoutSeconds = config.readTimeoutSeconds;
                 metadata.temperature = config.temperature;
                 metadata.systemPrompt = config.systemPrompt;
+                metadata.apiType = config.apiType;
                 SharedPreferences.Editor editor = prefs.edit()
                         .putString(PROFILE_PREFIX + config.provider, gson.toJson(metadata))
                         .putString(SELECTED_PROVIDER, config.provider);
@@ -250,6 +251,7 @@ public final class SettingsStore {
                 profile.addProperty("readTimeoutSeconds", config.readTimeoutSeconds);
                 if (config.temperature != null) profile.addProperty("temperature", config.temperature);
                 profile.addProperty("systemPrompt", config.systemPrompt);
+                profile.addProperty("apiType", config.apiType);
                 profiles.add(provider, profile);
             }
             result.add("profiles", profiles);
@@ -270,7 +272,7 @@ public final class SettingsStore {
         Config metadata = readMetadata(provider);
         return new Config(provider, readKey(provider), metadata.model, metadata.baseUrl,
                 metadata.maxOutputTokens, metadata.connectTimeoutSeconds,
-                metadata.readTimeoutSeconds, metadata.temperature, metadata.systemPrompt);
+                metadata.readTimeoutSeconds, metadata.temperature, metadata.systemPrompt, metadata.apiType);
     }
 
     /** Reads only nonsecret data; safe export never accesses the keystore. */
@@ -290,7 +292,8 @@ public final class SettingsStore {
                         stored.connectTimeoutSeconds == null ? metadata.connectTimeoutSeconds : stored.connectTimeoutSeconds,
                         stored.readTimeoutSeconds == null ? metadata.readTimeoutSeconds : stored.readTimeoutSeconds,
                         stored.temperature,
-                        stored.systemPrompt == null ? metadata.systemPrompt : stored.systemPrompt);
+                        stored.systemPrompt == null ? metadata.systemPrompt : stored.systemPrompt,
+                        stored.apiType == null ? "auto" : stored.apiType);
                 candidate.validateForStorage();
                 metadata = candidate;
             }
@@ -422,6 +425,7 @@ public final class SettingsStore {
         Integer readTimeoutSeconds;
         Double temperature;
         String systemPrompt;
+        String apiType;
     }
 
     private static final class AgentMetadata {
