@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 
 import android.content.ComponentName;
 import android.content.ContentResolver;
