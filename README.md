@@ -22,7 +22,7 @@ More than an assistant. A smarter way to control your digital world.
 <img src="https://img.shields.io/badge/PLATFORM-ANDROID-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
 <img src="https://img.shields.io/badge/ANDROID-8.0%2B-blue?style=flat-square" alt="Android 8.0+">
 <img src="https://img.shields.io/badge/ROOT-NOT%20REQUIRED-success?style=flat-square" alt="No Root">
-<img src="https://img.shields.io/badge/VERSION-0.4.0%20PREVIEW-purple?style=flat-square" alt="Version">
+<img src="https://img.shields.io/badge/VERSION-0.5.0%20PREVIEW-purple?style=flat-square" alt="Version">
 
 </div>
 
@@ -46,7 +46,8 @@ Simply tell EdUo what you need. Your assistant understands the request, determin
 
 ### ◈ Workspace & Local Profile
 
-- Black and baby-blue native Android interface
+- Black and baby-blue native Android interface with an open chat layout and spacious typography
+- Short message, page, and menu transitions that respect the system animation setting
 - Side menu for Chat, Permissions, and Account
 - Settings beside your profile photo at the bottom of the menu
 - Persistent chat and draft when moving between workspace pages
@@ -95,6 +96,14 @@ Connect your preferred AI service and choose the model that fits your needs.
 | Perplexity | ✅ Supported |
 | NVIDIA | ✅ Supported |
 | Custom Providers | ✅ Supported |
+
+### ◈ API Format & Responses Endpoints
+
+Open **Settings → Providers → API format** for any OpenAI-compatible profile. Choose **Responses** if your endpoint requires `/v1/responses`, or **Chat Completions** to retain that format explicitly. Both an API base URL such as `https://example.com/v1` and a full compatible endpoint URL are accepted. Model discovery continues to use the base URL.
+
+**Auto** preserves existing profiles. It retries once using Responses only when an HTTP 400 error explicitly retires Chat Completions in favor of Responses, on the same configured endpoint origin. Authentication failures, quota errors, redirects, and network failures are not retried with another format. A successful upgrade is remembered for that endpoint during the current app session.
+
+Responses requests use stateless local history with `store: false`, including function calls, matching tool results, and encrypted reasoning replay items. Unfinished or malformed responses are rejected before device tools execute. The local profile photo and display name are excluded from requests. External providers still process your messages and tool results under their own policies.
 
 ### ◈ Advanced AI Configuration
 
@@ -229,7 +238,7 @@ To help us understand and resolve your problem faster, please include:
 | Information | Details |
 | :--- | :--- |
 | **Project** | EdUo |
-| **Version** | 0.4.0 Preview |
+| **Version** | 0.5.0 Preview |
 | **Platform** | Android |
 | **Minimum Android** | 8.0 |
 | **Root Access** | Not Required |
