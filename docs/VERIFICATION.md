@@ -1,44 +1,58 @@
-# التحقق من مدار v0.1.0
+# Madar v0.1.1 verification
 
-## الاختبارات الآلية
+## Automated checks
 
-يشغّل `./test.sh` اختبارات JVM محلية دون مفاتيح API أو تشغيل أدوات على الجهاز.
+Run `./test.sh` for local JVM checks without API credentials or device-side tool execution.
 
-| الاختبار | عدد الفحوص |
+Version 0.1.1 was rebuilt from the repository on 2026-12-31. All **250 checks passed**:
+
+| Test | Checks |
 |---|---:|
-| AgentSessionTest | 17 |
+| AgentSessionTest | 24 |
 | AiClientTest | 49 |
 | ConfigTest | 21 |
+| EnglishTextTest | 69 |
 | PathRulesTest | 42 |
 | ToolSchemaTest | 45 |
-| **المجموع** | **174** |
+| **Total** | **250** |
 
-أُعيدت هذه الاختبارات من نسخة الريبو قبل النشر، ونجح البناء وفحص توقيع APK ومحاذاته بتاريخ 2026-12-31.
+APK resource/Java/DEX build, v2/v3 signature verification, and ZIP alignment also passed. The APK reports the English label **Madar**, versionName `0.1.1`, and versionCode `2`. The signing certificate matches v0.1.0.
 
-التغطية تشمل رفض المسارات الخارجة من مجلد SAF، إعدادات HTTPS، إغلاق الأدوات افتراضيًا، تأكيد التغييرات، صحة تعريفات الأدوات، والتحويل بين رسائل OpenAI وClaude وGemini. يُحفظ محتوى التوقيعات الأصلية اللازم لاستكمال استدعاءات Claude/Gemini دون عرضه في المحادثة. تمنع الاختبارات تنفيذ استدعاءات مبتورة أو غير صالحة.
+Coverage includes:
 
-## البناء
+- Full tool-batch validation before executing an action, unknown tools, and disabled-tool behavior.
+- Case-insensitive English demo instructions and cancellation.
+- Relative SAF path validation, traversal and absolute-path rejection, Unicode handling, and size limits.
+- HTTPS provider configuration and credential input validation.
+- OpenAI, Claude, and Gemini request/response conversion, multiple tool results, opaque signature preservation, and truncated-response rejection.
+- Confirmation requirements, schema validity, and proposed-write descriptions.
+- English application text, left-to-right layout, app locale, application label, repository links, and version alignment.
 
-- Android 8.0+ / minSdk 26، targetSdk 34، Java 8.
-- مسار البناء المحلي: `./test.sh && ./build.sh` على Termux مع SDK34 وGson2.10.1 وأدوات Android المتاحة.
-- ترجمة الموارد وJava، توليد DEX، محاذاة ZIP وتوقيع معاينة محلي.
-- التحقق: `apksigner verify --verbose build/Madar-preview.apk` و`zipalign -c -p 4 build/Madar-preview.apk`.
-- توقيع APK بتوقيع تطوير محلي، وليس مفتاح متجر. المفتاح لا يُرفع إلى الريبو أو الإصدار.
-- أصول الإصدار تشمل SHA256SUMS.txt للتحقق من مطابقة التنزيل.
+## Build and package
 
-## حدود التحقق
+- Android 8.0+; minSdk 26, targetSdk 34; Java 8.
+- `./test.sh && ./build.sh` on Termux using locally available SDK 34, Gson 2.10.1, and Android build tools.
+- aapt2 resource compilation/linking, Java compilation, DEX generation, ZIP alignment, and APK signing.
+- Verification commands: `apksigner verify --verbose build/Madar-preview.apk` and `zipalign -c -p 4 build/Madar-preview.apk`.
+- App label **Madar**, package `app.madar.phone`, versionName `0.1.1`, versionCode `2`.
+- Same development signing certificate as v0.1.0. Signing keys are excluded from Git and source assets.
+- Release assets include `SHA256SUMS.txt`; the uploaded GitHub asset digests are checked against local files and Downloads copies.
 
-**لم تُنفّذ تجربة تفاعل فعلية على الجهاز أو اتصال حي بمزوّد API.** لا مفاتيح API مضمنة، واختبارات الموصلات محلية فقط. أسماء الموديلات قابلة للتغيير في الإعدادات.
+## Runtime checks not performed
 
-Android Keystore، أذونات SAF، وفتح التطبيقات تحتاج اختبارًا على الجهاز بعد التثبيت. لا يوصف نجاح الاختبارات الآلية بأنه إثبات نجاح هذه العمليات على كل الهواتف.
+**No live API request or interactive phone UI test has been performed.** Protocol tests use local fixtures, not model responses from an authenticated account. Model IDs are editable and availability depends on the provider/account.
 
-## تجربة التثبيت الأولى
+Android Keystore, the system folder picker, actual SAF reads/writes, app launches, and locale behavior on a running phone still require installation and device testing. Build success and JVM checks do not establish that those runtime tests passed.
 
-1. ثبّت APK وافتح «مدار»؛ أدوات الجهاز يجب أن تكون مغلقة.
-2. في الوضع المحلي شغّل الأدوات، ثم جرّب «معلومات الجهاز» و«التطبيقات».
-3. اختر مجلد اختبار فقط، واعرض ملفاته واقرأ ملفًا نصيًا.
-4. اطلب إنشاء ملف وارفض؛ يجب ألا تُنفّذ الكتابة. كرر واقبل ثم راجع المحتوى.
-5. جرّب مسارًا مطلقًا أو `../`؛ يجب رفضه.
-6. جرّب زر إيقاف، والخروج أثناء انتظار موافقة أو استجابة API.
-7. افتح تطبيقًا بعد التأكيد؛ المهمة تتوقف ولا تتحكم داخل التطبيق المفتوح.
-8. أدخل مفتاح API صالحًا من حسابك واختبر المزوّد المطلوب.
+## First-install smoke test
+
+1. Install and launch Madar. Check that the launcher label, interface, dialogs, and layout are English and left-to-right.
+2. Device tools must start disabled. Send `Apps`; no tool should run.
+3. Enable Device tools in Offline demo, then try `Device info` and `Apps`.
+4. Select a test folder, send `Files`, and read a UTF-8 text file with `Read notes.txt`.
+5. Send `Write new.txt | Test content` and decline. No file should be created. Repeat, approve, and verify the contents externally.
+6. Test an absolute path and `../`; both must be rejected. Existing files must not be overwritten in demo mode.
+7. Try Stop and backgrounding while awaiting approval or an API response.
+8. Approve an app launch. The task must end after handoff; Madar must not claim control inside the app.
+9. Add your API key and test the selected provider, first without device tools and then with a small, nonprivate tool task.
+10. Install over v0.1.0 and verify that the update is accepted and saved settings remain accessible.

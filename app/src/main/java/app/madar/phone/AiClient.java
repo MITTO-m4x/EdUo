@@ -28,7 +28,7 @@ public final class AiClient {
                               AtomicBoolean cancelled) throws Exception {
         if (cancelled == null) throw new IllegalArgumentException("Cancellation flag required");
         check(cancelled);
-        if ("demo".equals(cfg.provider)) return assistant("الوضع المحلي جاهز. جرّب أوامر الجهاز.", new JsonArray());
+        if ("demo".equals(cfg.provider)) return assistant("Offline demo is ready. Try a device command.", new JsonArray());
         cfg.validate();
         JsonObject payload = buildPayload(cfg, messages, tools);
         byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
@@ -299,7 +299,7 @@ public final class AiClient {
     private static String str(JsonObject o,String k){JsonElement v=o.get(k);if(v==null||v.isJsonNull())return "";if(!v.isJsonPrimitive()||!v.getAsJsonPrimitive().isString())throw new IllegalArgumentException("Expected text field "+k);return v.getAsString();}
     private static String required(JsonObject o,String k){String s=str(o,k);if(s.isEmpty())throw new IllegalArgumentException("Missing field "+k);return s;}
     private static String modelSegment(String value)throws UnsupportedEncodingException{String model=value.startsWith("models/")?value.substring(7):value;return URLEncoder.encode(model,"UTF-8").replace("+","%20");}
-    private static void check(AtomicBoolean stop)throws InterruptedIOException{if(stop.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("تم إيقاف طلب الشبكة");}
+    private static void check(AtomicBoolean stop)throws InterruptedIOException{if(stop.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Network request stopped.");}
     private static String read(InputStream stream,AtomicBoolean stop)throws IOException{
         if(stream==null)return "";
         try(InputStream in=stream;ByteArrayOutputStream out=new ByteArrayOutputStream()){

@@ -41,8 +41,8 @@ public final class Config {
             case "openai": return "OpenAI";
             case "claude": return "Claude";
             case "gemini": return "Gemini";
-            case "custom": return "Custom";
-            default: return "Demo";
+            case "custom": return "OpenAI-compatible";
+            default: return "Offline demo";
         }
     }
 

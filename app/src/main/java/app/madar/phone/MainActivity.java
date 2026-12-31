@@ -3,6 +3,7 @@ package app.madar.phone;
 import android.app.*;
 import android.os.*;
 import android.content.*;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -11,6 +12,7 @@ import android.text.InputType;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import java.util.Locale;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -40,13 +42,19 @@ public final class MainActivity extends Activity {
         volatile AlertDialog dialog;
         void finish(boolean value) { allowed = value; latch.countDown(); }
     }
+    @Override protected void attachBaseContext(Context base) {
+        Configuration localeCfg = new Configuration(base.getResources().getConfiguration());
+        localeCfg.setLocale(Locale.ENGLISH);
+        localeCfg.setLayoutDirection(Locale.ENGLISH);
+        super.attachBaseContext(base.createConfigurationContext(localeCfg));
+    }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         settings = new SettingsStore(this); config = settings.current();
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         buildUi(); refreshLabels(); welcome();
-        if (!settings.lastError().isEmpty()) addBubble("التخزين", settings.lastError(), GOLD);
+        if (!settings.lastError().isEmpty()) addBubble("Storage", settings.lastError(), GOLD);
     }
     private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + .5f); }
     private GradientDrawable background(int color, int radius, int border) {
@@ -75,28 +83,28 @@ public final class MainActivity extends Activity {
         lp.setMarginEnd(dp(6)); row.addView(child, lp);
     }
     private void buildUi() {
-        LinearLayout root = vertical(); root.setBackgroundColor(BG); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root = vertical(); root.setBackgroundColor(BG); root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         root.setPadding(dp(16), dp(12), dp(16), dp(8)); setContentView(root);
         LinearLayout brand = row();
         TextView logo = text("◎", 38, MINT); logo.setGravity(Gravity.CENTER);
         brand.addView(logo, new LinearLayout.LayoutParams(dp(50), dp(58)));
         LinearLayout title = vertical();
-        TextView name = text("مدار", 27, INK); name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.addView(name); title.addView(text("مساعدك، على تليفونك", 12, MUTED));
+        TextView name = text("Madar", 27, INK); name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.addView(name); title.addView(text("Your assistant, on your phone", 12, MUTED));
         brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = text("PREVIEW\n0.1", 10, MINT); version.setGravity(Gravity.CENTER);
+        TextView version = text("PREVIEW\n0.1.1", 10, MINT); version.setGravity(Gravity.CENTER);
         version.setPadding(dp(10), dp(7), dp(10), dp(7)); version.setBackground(background(0xFF18372F, 12, 0));
         brand.addView(version); root.addView(brand);
         subtitle = text("", 12, MUTED); subtitle.setPadding(dp(3), dp(10), 0, dp(10)); root.addView(subtitle);
         LinearLayout bar = row();
-        options = button("الإعدادات", false); folder = button("المجلد", false); fresh = button("محادثة جديدة", false);
+        options = button("Settings", false); folder = button("Folder", false); fresh = button("New chat", false);
         weighted(bar, options, 1); weighted(bar, folder, 1); weighted(bar, fresh, 1.25f); root.addView(bar);
         options.setOnClickListener(v -> showSettings()); folder.setOnClickListener(v -> chooseFolder());
         fresh.setOnClickListener(v -> { session.clear(); history.removeAllViews(); renderedMessages = 0; welcome(); });
         LinearLayout toolRow = row(); toolRow.setPadding(dp(4), dp(9), dp(4), dp(5));
-        tools = new Switch(this); tools.setText("أدوات الجهاز  "); tools.setTextColor(INK); tools.setTextSize(13);
+        tools = new Switch(this); tools.setText("Device tools  "); tools.setTextColor(INK); tools.setTextSize(13);
         toolRow.addView(tools, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView consent = text("بإذنك فقط", 11, MINT); toolRow.addView(consent); root.addView(toolRow);
+        TextView consent = text("Only with your permission", 11, MINT); toolRow.addView(consent); root.addView(toolRow);
         tools.setOnCheckedChangeListener((b, enabled) -> { if (enabled && !busy) confirmTools(); });
         folderInfo = text("", 11, MUTED); folderInfo.setMaxLines(2); root.addView(folderInfo);
         View divider = new View(this); divider.setBackgroundColor(LINE);
@@ -106,25 +114,25 @@ public final class MainActivity extends Activity {
         scroll.setPadding(0, dp(14), 0, dp(10));
         history = vertical(); scroll.addView(history, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        status = text("جاهز", 11, MINT); status.setPadding(dp(3), dp(3), dp(3), dp(7)); root.addView(status);
+        status = text("Ready", 11, MINT); status.setPadding(dp(3), dp(3), dp(3), dp(7)); root.addView(status);
         LinearLayout composer = row(); composer.setGravity(Gravity.BOTTOM);
         input = new EditText(this); input.setTextColor(INK); input.setHintTextColor(MUTED);
-        input.setTextSize(15); input.setHint("اكتب طلبك…"); input.setMaxLines(5); input.setMinLines(1);
+        input.setTextSize(15); input.setHint("Type a request…"); input.setMaxLines(5); input.setMinLines(1);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setBackground(background(CARD, 17, LINE)); input.setPadding(dp(14), dp(10), dp(14), dp(10));
-        input.setContentDescription("رسالتك لمدار"); input.setSaveEnabled(false);
+        input.setContentDescription("Your message to Madar"); input.setSaveEnabled(false);
         input.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(12000) });
         LinearLayout.LayoutParams ed = new LinearLayout.LayoutParams(0, -2, 1); ed.setMarginEnd(dp(8)); composer.addView(input, ed);
-        send = button("إرسال", true); send.setContentDescription("إرسال الرسالة"); composer.addView(send);
-        stop = button("إيقاف", false); stop.setTextColor(GOLD); stop.setVisibility(View.GONE); composer.addView(stop);
+        send = button("Send", true); send.setContentDescription("Send message"); composer.addView(send);
+        stop = button("Stop", false); stop.setTextColor(GOLD); stop.setVisibility(View.GONE); composer.addView(stop);
         root.addView(composer); send.setOnClickListener(v -> send()); stop.setOnClickListener(v -> cancelRunning(true));
-        TextView footer = text("الكتابة وفتح التطبيقات بموافقة • مفيش روت", 10, MUTED);
+        TextView footer = text("Writes and app launches require approval • No root", 10, MUTED);
         footer.setPadding(0, dp(8), 0, 0); footer.setGravity(Gravity.CENTER); root.addView(footer);
     }
     private void welcome() {
-        addBubble("مدار", "أهلاً. خلّينا ننجز حاجة.\n\nاختار مزوّد من الإعدادات للشات بالذكاء الاصطناعي، أو جرّب الأوامر المحلية من غير مفتاح.\n\nالوصول للملفات جوّه المجلد اللي تختاره بس. فتح تطبيق مش معناه التحكم جوّاه.", MINT);
+        addBubble("Madar", "Hi. Let's get something done.\n\nChoose a provider in Settings for AI chat, or try local commands without an API key.\n\nFile access is limited to your selected folder. Launching an app does not grant control inside it.", MINT);
         LinearLayout suggestions = row();
-        String[] labels = {"معلومات الجهاز", "التطبيقات", "الملفات"};
+        String[] labels = {"Device info", "Apps", "Files"};
         for (String label : labels) {
             Button b = button(label, false); b.setTextSize(11); weighted(suggestions, b, 1);
             b.setOnClickListener(v -> { input.setText(label); input.setSelection(input.length()); });
@@ -132,9 +140,9 @@ public final class MainActivity extends Activity {
         history.addView(suggestions);
     }
     private void refreshLabels() {
-        subtitle.setText(config.displayName() + (config.model.isEmpty() ? " · أوامر من غير نت" : " · " + config.model));
-        folderInfo.setText(settings.folderUri().isEmpty() ? "الملفات: لسه مفيش مجلد مختار" : "الملفات: مجلد مختار • اضغط «المجلد» لتغييره");
-        input.setHint("demo".equals(config.provider) ? "مثلاً: معلومات الجهاز" : "اكتب طلبك…");
+        subtitle.setText(config.displayName() + (config.model.isEmpty() ? "" : " · " + config.model));
+        folderInfo.setText(settings.folderUri().isEmpty() ? "Files: No folder selected" : "Files: Folder selected • Tap Folder to change it");
+        input.setHint("demo".equals(config.provider) ? "Try: Device info" : "Type a request…");
     }
     private void addBubble(String who, String message, int accent) {
         if (!alive) return;
@@ -143,9 +151,9 @@ public final class MainActivity extends Activity {
             while (history.getChildCount() > 60) history.removeViewAt(0); renderedMessages = 60;
         }
         LinearLayout bubble = vertical(); bubble.setPadding(dp(14), dp(11), dp(14), dp(12));
-        bubble.setBackground(background("أنت".equals(who) ? 0xFF1B302F : CARD, 17, 0));
+        bubble.setBackground(background("You".equals(who) ? 0xFF1B302F : CARD, 17, 0));
         TextView by = text(who, 11, accent); by.setTypeface(Typeface.DEFAULT, Typeface.BOLD); bubble.addView(by);
-        String visible = message.length() > 36000 ? message.substring(0, 36000) + "\n[العرض مختصر]" : message;
+        String visible = message.length() > 36000 ? message.substring(0, 36000) + "\n[Display truncated]" : message;
         TextView body = text(visible, 15, INK); body.setTextIsSelectable(true); body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         body.setSaveEnabled(false); body.setPadding(0, dp(5), 0, 0); bubble.addView(body);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10);
@@ -157,7 +165,7 @@ public final class MainActivity extends Activity {
     private void setBusy(boolean value) {
         busy = value; send.setVisibility(value ? View.GONE : View.VISIBLE); stop.setVisibility(value ? View.VISIBLE : View.GONE);
         options.setEnabled(!value); folder.setEnabled(!value); fresh.setEnabled(!value); tools.setEnabled(!value); input.setEnabled(!value);
-        status.setText(value ? "بيبدأ…" : "جاهز");
+        status.setText(value ? "Starting…" : "Ready");
     }
     private void send() {
         if (busy || !alive) return;
@@ -168,13 +176,13 @@ public final class MainActivity extends Activity {
         }
         final boolean enabled = tools.isChecked(); final String tree = settings.folderUri();
         final long id = ++taskId; final AtomicBoolean stopFlag = new AtomicBoolean(false); cancelled = stopFlag;
-        input.setText(""); addBubble("أنت", query, GOLD); setBusy(true);
+        input.setText(""); addBubble("You", query, GOLD); setBusy(true);
         InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
         final AgentSession.Host host = new AgentSession.Host() {
             private void post(Runnable action) { ui.post(() -> { if (alive && id == taskId) action.run(); }); }
             public void status(String s) { post(() -> status.setText(s)); }
-            public void assistant(String s) { post(() -> addBubble("مدار", s, MINT)); }
+            public void assistant(String s) { post(() -> addBubble("Madar", s, MINT)); }
             public void tool(String s) { post(() -> toolEntry(s)); }
             public boolean approve(String title, String detail, AtomicBoolean flag) throws Exception {
                 return awaitApproval(title, detail, flag, id);
@@ -183,9 +191,9 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             try { session.run(selected, query, enabled, tree, new ToolExecutor(getApplicationContext(), tree, stopFlag), host, stopFlag); }
             catch(Exception e) {
-                String why = stopFlag.get() ? "المهمة اتوقفت. أي عملية اتنفّذت قبل الإيقاف مش بتتراجع تلقائيًا."
+                String why = stopFlag.get() ? "Task stopped. Actions completed before stopping are not automatically undone."
                         : redact(AgentSession.safeError(e), selected.apiKey);
-                ui.post(() -> { if (alive && id == taskId) addBubble("الحالة", why, GOLD); });
+                ui.post(() -> { if (alive && id == taskId) addBubble("Status", why, GOLD); });
             } finally {
                 ui.post(() -> { if (alive && id == taskId) { dismissApproval(); setBusy(false); } });
             }
@@ -200,8 +208,8 @@ public final class MainActivity extends Activity {
             description.setTextIsSelectable(true); description.setPadding(dp(22), dp(12), dp(22), dp(12));
             description.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG); sc.addView(description);
             approval.dialog = new AlertDialog.Builder(this).setTitle(title).setView(sc)
-                .setPositiveButton("اسمح مرة واحدة", (d,w) -> approval.finish(!flag.get() && resumed))
-                .setNegativeButton("ارفض", (d,w) -> approval.finish(false)).create();
+                .setPositiveButton("Allow once", (d,w) -> approval.finish(!flag.get() && resumed))
+                .setNegativeButton("Deny", (d,w) -> approval.finish(false)).create();
             approval.dialog.setOnCancelListener(d -> approval.finish(false)); approval.dialog.show();
             Window win = approval.dialog.getWindow(); if(win != null) win.setLayout(-1, dp(450));
         });
@@ -220,29 +228,29 @@ public final class MainActivity extends Activity {
     private void cancelRunning(boolean explicit) {
         if (!busy) return;
         cancelled.set(true); session.cancel(); dismissApproval();
-        status.setText(explicit ? "بيوقف…" : "اتوقفت في الخلفية…");
+        status.setText(explicit ? "Stopping…" : "Stopped in background…");
     }
     private void confirmTools() {
         boolean local = "demo".equals(config.provider);
-        String body = "الأدوات تقدر تقرأ ملفات نصية من المجلد اللي تختاره وتعرض التطبيقات ومعلومات الجهاز.\n\n"
-            + "الكتابة وإنشاء المجلدات وفتح التطبيقات والروابط بتحتاج موافقة كل مرة. مفيش وصول لملفات التطبيقات الخاصة أو تحكم جوّاها.\n\n"
-            + (local ? "وضع التجربة المحلي مش بيبعت الطلبات لمزوّد ذكاء اصطناعي."
-                     : "مهم: محتوى الملفات ونتائج الأدوات هيتبعتوا لمزوّد الذكاء الاصطناعي المختار ضمن المحادثة. اختار مجلد مناسب بس.");
-        new AlertDialog.Builder(this).setTitle("تشغيل أدوات الجهاز").setMessage(body)
-            .setPositiveButton("شغّل", (d,w) -> {})
-            .setNegativeButton("إلغاء", (d,w) -> tools.setChecked(false))
+        String body = "Tools can read text files in your selected folder and list apps and device information.\n\n"
+            + "Writing files, creating folders, and opening apps or links require approval each time. Tools cannot access private app files or control other apps.\n\n"
+            + (local ? "The offline demo does not send requests to an AI provider."
+                     : "Important: File contents and tool results are sent to your selected AI provider as part of the conversation. Only select a suitable folder.");
+        new AlertDialog.Builder(this).setTitle("Enable device tools").setMessage(body)
+            .setPositiveButton("Enable", (d,w) -> {})
+            .setNegativeButton("Cancel", (d,w) -> tools.setChecked(false))
             .setOnCancelListener(d -> tools.setChecked(false)).show();
     }
     private void chooseFolder() {
         if (busy) return;
-        String[] choices = settings.folderUri().isEmpty() ? new String[]{"اختيار مجلد"} : new String[]{"تغيير المجلد", "إلغاء الوصول للمجلد"};
-        new AlertDialog.Builder(this).setTitle("ملفات مدار").setItems(choices, (d,w) -> {
+        String[] choices = settings.folderUri().isEmpty() ? new String[]{"Choose folder"} : new String[]{"Change folder", "Revoke folder access"};
+        new AlertDialog.Builder(this).setTitle("Madar files").setItems(choices, (d,w) -> {
             if (w == 1) { releaseFolder(settings.folderUri()); settings.saveFolder(""); refreshLabels(); return; }
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
             try { startActivityForResult(intent, FOLDER_REQUEST); }
-            catch(ActivityNotFoundException e) { error("منتقي مجلدات أندرويد مش متاح على الجهاز."); }
+            catch(ActivityNotFoundException e) { error("The Android folder picker is unavailable on this device."); }
         }).show();
     }
     private void releaseFolder(String value) {
@@ -267,10 +275,10 @@ public final class MainActivity extends Activity {
             getContentResolver().takePersistableUriPermission(uri, flags);
             String old = settings.folderUri(); settings.saveFolder(uri.toString());
             if (!old.equals(uri.toString())) releaseFolder(old); refreshLabels();
-            addBubble("المجلد", "اتحفظ إذن المجلد. مدار يقدر يتعامل مع الملفات اللي جواه بس وقت تشغيل الأدوات.", MINT);
-        } catch(Exception e) { error("تعذّر حفظ إذن المجلد. اختار مجلد متاح من منتقي أندرويد."); }
+            addBubble("Folder", "Folder access saved. Madar can only work with files inside it while tools are enabled.", MINT);
+        } catch(Exception e) { error("Could not save folder access. Choose an available folder in the Android picker."); }
     }
-    private void error(String message) { new AlertDialog.Builder(this).setTitle("مدار").setMessage(message).setPositiveButton("تمام", null).show(); }
+    private void error(String message) { new AlertDialog.Builder(this).setTitle("Madar").setMessage(message).setPositiveButton("OK", null).show(); }
     private EditText field(String hint, String value, boolean secret) {
         EditText e = new EditText(this); e.setSingleLine(true); e.setTextSize(14); e.setTextColor(INK); e.setHintTextColor(MUTED);
         e.setHint(hint); e.setText(value); e.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -287,21 +295,21 @@ public final class MainActivity extends Activity {
     private void showSettings() {
         if(busy) return;
         String[] ids = {"demo", "openai", "claude", "gemini", "custom"};
-        String[] labels = {"محلي · تجربة من غير مفتاح", "OpenAI", "Claude", "Gemini", "OpenAI-compatible"};
+        String[] labels = {"Offline demo · No API key", "OpenAI", "Claude", "Gemini", "OpenAI-compatible"};
         ScrollView sc = new ScrollView(this); LinearLayout box = vertical();
-        box.setPadding(dp(22), dp(8), dp(22), dp(20)); box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); sc.addView(box);
+        box.setPadding(dp(22), dp(8), dp(22), dp(20)); box.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); sc.addView(box);
         Spinner provider = new Spinner(this); ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels);
-        provider.setAdapter(adapter); labeled(box, "المزوّد", provider);
+        provider.setAdapter(adapter); labeled(box, "Provider", provider);
         EditText model = field("Model ID", config.model, false), endpoint = field("https://…/v1", config.baseUrl, false);
         // Never prepopulate the secret into an editable field; blank preserves the stored key.
-        EditText key = field("مفتاح جديد؛ اتركه فاضي للاحتفاظ بالمحفوظ", "", true);
-        labeled(box, "الموديل · قابل للتغيير", model); labeled(box, "عنوان API الأساسي · HTTPS فقط", endpoint); labeled(box, "API key", key);
-        CheckBox reveal = new CheckBox(this); reveal.setText("إظهار المفتاح الجديد"); reveal.setTextSize(12); box.addView(reveal);
+        EditText key = field("New API key; leave blank to keep the saved key", "", true);
+        labeled(box, "Model · Editable", model); labeled(box, "API base URL · HTTPS only", endpoint); labeled(box, "API key", key);
+        CheckBox reveal = new CheckBox(this); reveal.setText("Show new API key"); reveal.setTextSize(12); box.addView(reveal);
         reveal.setOnCheckedChangeListener((b,v) -> { key.setTransformationMethod(v ? null : android.text.method.PasswordTransformationMethod.getInstance()); key.setSelection(key.length()); });
-        TextView note = text("اشتراك ChatGPT أو Claude مش هو رصيد API. محتاج مفتاح من المزوّد، والتكلفة حسب حسابك عنده.\n\nالأسماء الافتراضية قابلة للتعديل؛ الاتصال الفعلي يحتاج تجربة بمفتاحك. الشات في الذاكرة فقط وبيتصفّر عند قفل التطبيق.", 12, MUTED);
+        TextView note = text("A ChatGPT or Claude subscription does not include API credit. You need a provider API key; charges apply to your provider account.\n\nDefault model names are editable. Test the connection with your own key. Chat stays in memory and is cleared when the app closes.", 12, MUTED);
         note.setPadding(0, dp(14), 0, dp(10)); box.addView(note);
-        TextView privacy = text("المفتاح مشفّر بمفتاح Android Keystore. محادثتك ونتائج الأدوات بتتبعت لعنوان API اللي تختاره. استخدم عنوان موثوق.", 12, GOLD); box.addView(privacy);
-        Button wipe = button("مسح كل مفاتيح API المحفوظة", false);
+        TextView privacy = text("Your API key is encrypted using Android Keystore. Your conversation and tool results are sent to your chosen API endpoint. Use a trusted endpoint.", 12, GOLD); box.addView(privacy);
+        Button wipe = button("Delete all saved API keys", false);
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1,-2); wp.topMargin=dp(14); box.addView(wipe,wp);
         int selected=0; for(int i=0;i<ids.length;i++) if(ids[i].equals(config.provider)) selected=i;
         provider.setSelection(selected);
@@ -313,25 +321,25 @@ public final class MainActivity extends Activity {
                 loaded[0] = ids[pos]; Config profile = settings.profile(ids[pos]);
                 model.setText(profile.model); endpoint.setText(profile.baseUrl); key.setText("");
                 boolean active = !ids[pos].equals("demo"); model.setEnabled(active); endpoint.setEnabled(active); key.setEnabled(active);
-                if (!settings.lastError().isEmpty()) note.setText(settings.lastError() + "\nالمفتاح القديم لم يُحذف؛ أدخل مفتاح جديد أو امسح المفاتيح.");
+                if (!settings.lastError().isEmpty()) note.setText(settings.lastError() + "\nThe old key was not deleted. Enter a new key or delete saved keys.");
             }
         });
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("إعدادات مدار").setView(sc)
-            .setPositiveButton("حفظ", null).setNegativeButton("إلغاء", null).create();
-        wipe.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("مسح المفاتيح؟")
-            .setMessage("هتتمسح مفاتيح كل المزوّدين من مدار. حساباتك عندهم مش هتتغيّر.")
-            .setPositiveButton("امسح", (d,w) -> {
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Madar settings").setView(sc)
+            .setPositiveButton("Save", null).setNegativeButton("Cancel", null).create();
+        wipe.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Delete API keys?")
+            .setMessage("All provider API keys will be deleted from Madar. Your provider accounts will not change.")
+            .setPositiveButton("Delete", (d,w) -> {
                 try { settings.clearSecrets(); config=settings.current(); key.setText(""); refreshLabels(); session.clear(); tools.setChecked(false);
-                    Toast.makeText(this,"اتمسحت المفاتيح",Toast.LENGTH_SHORT).show(); }
+                    Toast.makeText(this,"API keys deleted",Toast.LENGTH_SHORT).show(); }
                 catch(Exception e) { error(AgentSession.safeError(e)); }
-            }).setNegativeButton("إلغاء",null).show());
+            }).setNegativeButton("Cancel",null).show());
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
                 String id = ids[provider.getSelectedItemPosition()]; Config old = settings.profile(id);
                 String newKey = key.getText().toString().trim();
                 String address = endpoint.getText().toString().trim();
                 if (!old.apiKey.isEmpty() && newKey.isEmpty() && !sameOrigin(old.baseUrl, address)) {
-                    error("عنوان API اتغيّر لجهة مختلفة. أدخل المفتاح يدويًا عشان تأكد إنك عايز تبعته للعنوان الجديد."); return;
+                    error("The API endpoint changed to a different origin. Enter your key manually to confirm sending it to the new endpoint."); return;
                 }
                 Config next = new Config(id, newKey.isEmpty() ? old.apiKey : newKey,
                     model.getText().toString().trim(), address);
@@ -342,7 +350,7 @@ public final class MainActivity extends Activity {
         dialog.setOnDismissListener(d -> key.setText("")); dialog.show();
     }
     private static String redact(String value, String secret) {
-        return secret == null || secret.isEmpty() ? value : value.replace(secret, "[مفتاح مخفي]");
+        return secret == null || secret.isEmpty() ? value : value.replace(secret, "[API key hidden]");
     }
     private static boolean sameOrigin(String left, String right) {
         try {

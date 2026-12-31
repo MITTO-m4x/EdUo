@@ -1,25 +1,29 @@
-# مدار v0.1.0 — معاينة أندرويد
+# Madar v0.1.1 — English preview
 
-أول معاينة من مدار على [MITTO-m4x/EduO](https://github.com/MITTO-m4x/EduO).
+## Changes
 
-## الموجود
+- The application, project, and GitHub repository are now consistently named **Madar**.
+- English interface, settings, approval dialogs, task statuses, errors, and offline demo instructions.
+- English app locale and left-to-right layout, including on phones using another system language.
+- English, case-insensitive demo commands; file paths and content retain their original case.
+- AI replies default to English unless a different response language is explicitly requested.
+- English README, verification guide, and release notes, with updated repository links.
+- Android version code increased to 2. The application ID and preview signing certificate are unchanged so this APK can update the previous preview.
 
-- واجهة شات عربية ودعم OpenAI وClaude وGemini وخوادم OpenAI-compatible.
-- أوامر محلية محددة لتجربة أدوات الهاتف بدون مفتاح؛ ليست موديل ذكاء اصطناعي محليًا.
-- قراءة وكتابة نصوص وإنشاء مجلدات داخل المجلد الذي تختاره من منتقي أندرويد فقط.
-- عرض التطبيقات وفتح تطبيق أو رابط HTTPS؛ موافقة قبل الكتابة أو الانتقال لتطبيق آخر.
-- حفظ مفاتيح API مشفّرًا عبر Android Keystore، وأدوات مغلقة افتراضيًا مع زر إيقاف.
+## Downloads
 
-## التنزيل
+- `Madar-v0.1.1.apk`: Android application, Android 8.0 or newer.
+- `Madar-v0.1.1-source.zip`: Madar project source and build instructions only; no signing credentials or unrelated legacy repository files.
+- `SHA256SUMS.txt`: SHA-256 checksums for the APK and source archive.
 
-- `Madar-v0.1.0.apk`: تطبيق المعاينة، Android 8.0 أو أحدث.
-- `Madar-v0.1.0-source.zip`: سورس مدار وإرشادات البناء فقط، بدون مفاتيح توقيع أو الملفات القديمة غير المتعلقة بالمشروع.
-- `SHA256SUMS.txt`: بصمات التنزيلات.
+## Getting started
 
-## التحقق والحدود
+Install Madar, enable Device tools, and try `Device info`, `Apps`, or `Files`. Select a folder before using file tools. For AI chat, configure a provider and a valid API key in Settings. A normal chat-app subscription does not replace an API key.
 
-- 174 فحص JVM نجح؛ بناء APK وفحص التوقيع والمحاذاة محليًا.
-- لم يُختبر اتصال API حي أو تشغيل تفاعلي على الهاتف. تحتاج مفتاح API صالحًا لاستخدام المزوّد؛ الاشتراك العادي في تطبيق الشات ليس مفتاح API.
-- تفعيل الأدوات في وضع API يعني أن نتائج الأدوات ومحتوى الملفات المقروءة يُرسلان إلى المزوّد المختار.
-- النسخة تفتح التطبيقات لكنها **لا تتحكم داخلها**. لا روت، لا shell، ولا وصول إلى ملفات التطبيقات الخاصة.
-- إصدار تجريبي بتوقيع تطوير محلي، وليس إصدار متجر.
+## Scope and verification
+
+**250 automated checks passed.** The APK was rebuilt and signature/alignment checked locally; JVM tests cover adapters, settings, paths, tool schemas, and English application text. See [verification](https://github.com/MITTO-m4x/Madar/blob/main/docs/VERIFICATION.md).
+
+Live API calls and interactive device execution have not been tested. In API mode, tool results and the contents of files read by the agent are sent to the selected provider. File access is restricted to the selected Android folder. Writes and external launches require confirmation.
+
+This preview can open applications but **does not control their interfaces**. No root, shell, accessibility service, or access to app-private files. It uses a local development signing certificate and is not a store release.

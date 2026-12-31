@@ -24,14 +24,14 @@ public final class AgentSession {
         return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : "";
     }
     private static void check(AtomicBoolean stop) throws InterruptedIOException {
-        if (stop.get() || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("تم إيقاف الطلب");
+        if (stop.get() || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Request stopped.");
     }
     public void run(Config cfg, String input, boolean toolsEnabled, String folderUri,
                     ToolExecutor executor, Host host, AtomicBoolean stop) throws Exception {
         JsonArray work;
         synchronized(this) { work = committed.deepCopy(); }
         if (work.size() > 100 || work.toString().length() > MAX_CONTEXT_CHARS)
-            throw new IllegalStateException("المحادثة طويلة. افتح محادثة جديدة من الشريط العلوي.");
+            throw new IllegalStateException("This conversation is too long. Start a new chat from the top bar.");
         work.add(message("user", input));
         if ("demo".equals(cfg.provider)) {
             DemoAgent.run(input, toolsEnabled, executor, host, stop);
@@ -44,8 +44,8 @@ public final class AgentSession {
         for (int round = 0; round < MAX_ROUNDS; round++) {
             check(stop);
             if (work.toString().length() > MAX_CONTEXT_CHARS)
-                throw new IllegalStateException("نتائج الأدوات كبيرة. ابدأ محادثة جديدة بطلب أصغر.");
-            host.status(round == 0 ? "بيفكّر…" : "بيكمّل المهمة…");
+                throw new IllegalStateException("Tool results are too large. Start a new chat with a smaller request.");
+            host.status(round == 0 ? "Thinking…" : "Continuing the task…");
             JsonArray request = new JsonArray();
             request.add(message("system", prompt(toolsEnabled, !folderUri.isEmpty())));
             for (JsonElement m : work) request.add(m.deepCopy());
@@ -54,15 +54,15 @@ public final class AgentSession {
             String content = text(reply, "content");
             JsonArray calls = reply.has("tool_calls") && reply.get("tool_calls").isJsonArray()
                     ? reply.getAsJsonArray("tool_calls") : new JsonArray();
-            if (calls.size() > 8) throw new IllegalStateException("الموديل طلب أدوات كتير مرة واحدة. صغّر الطلب.");
+            if (calls.size() > 8) throw new IllegalStateException("The model requested too many tools at once. Try a smaller request.");
             reply.addProperty("role", "assistant");
             if (calls.size() == 0) {
-                if (content.trim().isEmpty()) throw new IllegalStateException("الموديل رجّع رد فاضي.");
+                if (content.trim().isEmpty()) throw new IllegalStateException("The model returned an empty reply.");
                 work.add(reply);
                 synchronized(this) { committed = work; }
                 host.assistant(content); return;
             }
-            if (!toolsEnabled) throw new IllegalStateException("الموديل طلب أدوات وهي مقفولة.");
+            if (!toolsEnabled) throw new IllegalStateException("The model requested tools while device tools are disabled.");
             validateBatch(calls, tools);
             work.add(reply);
             if (!content.trim().isEmpty()) host.assistant(content);
@@ -73,28 +73,28 @@ public final class AgentSession {
                 JsonObject result;
                 try {
                     JsonElement parsed = JsonParser.parseString(text(fn, "arguments"));
-                    if (!parsed.isJsonObject()) throw new IllegalArgumentException("وسائط الأداة لازم تكون كائن JSON.");
+                    if (!parsed.isJsonObject()) throw new IllegalArgumentException("Tool arguments must be a JSON object.");
                     JsonObject args = parsed.getAsJsonObject();
-                    if (stop.get()) result = failure("المهمة اتوقفت؛ الأداة لم تُنفّذ.");
-                    else if (partial) result = failure("مهمة متوقفة بعد عملية جزئية؛ لم تُنفّذ هذه الأداة.");
-                    else if (handoff) result = failure("لم تُنفّذ الأداة: المهمة توقفت بعد فتح تطبيق آخر.");
-                    else if (++executed > MAX_TOOL_CALLS) result = failure("وصلنا لحد الأدوات في الطلب.");
+                    if (stop.get()) result = failure("The task was stopped; this tool was not run.");
+                    else if (partial) result = failure("The task stopped after a partial operation; this tool was not run.");
+                    else if (handoff) result = failure("This tool was not run: the task stopped after opening another app.");
+                    else if (++executed > MAX_TOOL_CALLS) result = failure("The tool-call limit for this request was reached.");
                     else if (ToolExecutor.requiresConfirmation(name)
-                            && !host.approve("السماح بالعملية؟", ToolExecutor.describe(name, args), stop)) {
-                        result = failure("رفض صاحب الجهاز العملية. لا تعاود المحاولة بصياغة أخرى.");
-                        host.tool(name + " · مرفوض");
+                            && !host.approve("Allow this action?", ToolExecutor.describe(name, args), stop)) {
+                        result = failure("The device owner denied this action. Do not retry it with different wording.");
+                        host.tool(name + " · Denied");
                     } else {
                         check(stop);
-                        host.status("تنفيذ: " + name);
+                        host.status("Running: " + name);
                         result = executor.execute(name, args);
                         boolean ok = !result.has("ok") || result.get("ok").getAsBoolean();
-                        host.tool(name + (ok ? " · تم" : " · لم يكتمل"));
+                        host.tool(name + (ok ? " · Done" : " · Incomplete"));
                         handoff = result.has("handoff") && result.get("handoff").getAsBoolean();
                         partial = result.has("partial") && result.get("partial").getAsBoolean();
                     }
-                } catch (InterruptedIOException e) { result = failure("تم إيقاف الأداة؛ تحقّق من حالتها قبل إعادة المحاولة."); }
+                } catch (InterruptedIOException e) { result = failure("The tool was stopped; check its state before retrying."); }
                 catch (Exception e) {
-                    result = failure(safeError(e)); host.tool(name + " · تعذّر التنفيذ");
+                    result = failure(safeError(e)); host.tool(name + " · Failed");
                 }
                 JsonObject tool = message("tool", result.toString());
                 tool.addProperty("tool_call_id", text(call, "id")); tool.addProperty("name", name); work.add(tool);
@@ -102,9 +102,9 @@ public final class AgentSession {
             synchronized(this) { committed = work.deepCopy(); }
             if (!handoff && !partial) check(stop);
             if (handoff || partial || executed >= MAX_TOOL_CALLS || round == MAX_ROUNDS - 1) {
-                String end = partial ? "العملية اكتملت جزئيًا أو حالتها غير مؤكدة. وقفت المهمة؛ راجع المجلد قبل إعادة المحاولة."
-                        : handoff ? "فتحت التطبيق. المهمة اتوقفت هنا؛ مدار مش بيتحكم جوّه التطبيق."
-                        : "وصلت لحد خطوات المهمة. ابعت طلب أصغر للتكملة.";
+                String end = partial ? "The operation completed partially or its state is uncertain. The task was stopped; check the folder before retrying."
+                        : handoff ? "The app was opened. The task stopped here; Madar cannot control what happens inside the app."
+                        : "The task reached its step limit. Send a smaller request to continue.";
                 work.add(message("assistant", end));
                 synchronized(this) { committed = work; }
                 host.assistant(end); return;
@@ -112,25 +112,25 @@ public final class AgentSession {
         }
     }
     static void validateBatch(JsonArray calls, JsonArray tools) {
-        if(calls.size() > 8) throw new IllegalStateException("طلبات أدوات كثيرة في دفعة واحدة.");
+        if(calls.size() > 8) throw new IllegalStateException("Too many tool calls in one batch.");
         java.util.HashSet<String> ids = new java.util.HashSet<>();
         java.util.HashSet<String> names = new java.util.HashSet<>();
         for (JsonElement def : tools) names.add(def.getAsJsonObject().getAsJsonObject("function").get("name").getAsString());
         for (JsonElement value : calls) {
-            if (!value.isJsonObject()) throw new IllegalStateException("طلب أداة غير صالح من الموديل.");
+            if (!value.isJsonObject()) throw new IllegalStateException("The model returned an invalid tool call.");
             JsonObject c = value.getAsJsonObject();
             String id = text(c, "id");
             if (id.isEmpty() || id.length() > 1024 || !ids.add(id)
                     || !c.has("function") || !c.get("function").isJsonObject())
-                throw new IllegalStateException("طلب أداة غير مكتمل من الموديل.");
+                throw new IllegalStateException("The model returned an incomplete tool call.");
             JsonObject fn = c.getAsJsonObject("function");
             if (!names.contains(text(fn, "name")) || !fn.has("arguments")
                     || !fn.get("arguments").isJsonPrimitive()
                     || !fn.getAsJsonPrimitive("arguments").isString())
-                throw new IllegalStateException("الموديل طلب أداة أو وسائط غير صالحة.");
+                throw new IllegalStateException("The model requested an invalid tool or invalid arguments.");
             String raw = fn.get("arguments").getAsString();
             if (raw.length() > 180000 || !JsonParser.parseString(raw).isJsonObject())
-                throw new IllegalStateException("وسائط الأداة غير صالحة أو كبيرة جدًا.");
+                throw new IllegalStateException("Tool arguments are invalid or too large.");
         }
     }
     static JsonObject failure(String reason) {
@@ -142,7 +142,7 @@ public final class AgentSession {
         return value.length() > 700 ? value.substring(0, 700) : value;
     }
     private static String prompt(boolean tools, boolean folder) {
-        return "You are Madar, a phone assistant. Reply in the user's language, Egyptian Arabic by default. "
+        return "You are Madar, a phone assistant. Reply in English by default unless explicitly asked to use another language. Never reveal private reasoning; provide concise conclusions and action results. "
             + "Be concise, honest about execution and use actual tool results. Never claim to have run an action without a successful result. "
             + "Device tools " + (tools ? "are enabled" : "are disabled; you can only chat") + ". "
             + "A user-selected SAF folder " + (folder ? "is available" : "has NOT been selected") + ". "

@@ -30,9 +30,20 @@ public final class AgentSessionTest {
         ok(AgentSession.failure("no").get("ok").getAsBoolean()==false);
         ok(AgentSession.safeError(new Exception()).equals("Exception"));
         Host host=new Host();
-        DemoAgent.run("hello",false,null,host,new AtomicBoolean(false));ok(host.last.contains("وضع تجربة"));
-        DemoAgent.run("الملفات",false,null,host,new AtomicBoolean(false));ok(host.last.contains("أدوات الجهاز"));
-        boolean stopped=false;try{DemoAgent.run("التطبيقات",true,null,host,new AtomicBoolean(true));}catch(java.io.InterruptedIOException e){stopped=true;}ok(stopped);
+        DemoAgent.run("hello",false,null,host,new AtomicBoolean(false));ok(host.last.contains("offline demo"));
+        DemoAgent.run("Files",false,null,host,new AtomicBoolean(false));ok(host.last.contains("Device tools"));
+        boolean stopped=false;try{DemoAgent.run("Apps",true,null,host,new AtomicBoolean(true));}catch(java.io.InterruptedIOException e){stopped=true;}ok(stopped);
+        JsonObject parsed=DemoAgent.parseCommand("rEaD Notes.TXT");
+        ok(parsed.get("name").getAsString().equals("read_text") && parsed.getAsJsonObject("arguments").get("path").getAsString().equals("Notes.TXT"));
+        parsed=DemoAgent.parseCommand("WrItE Notes.TXT | First NOTE");
+        ok(parsed.getAsJsonObject("arguments").get("path").getAsString().equals("Notes.TXT") && parsed.getAsJsonObject("arguments").get("content").getAsString().equals("First NOTE") && !parsed.getAsJsonObject("arguments").get("overwrite").getAsBoolean());
+        ok(DemoAgent.parseCommand("Write notes.txt|First note")==null && DemoAgent.parseCommand("Write | First note")==null);
+        parsed=DemoAgent.parseCommand("oPeN URL https://example.com/CasePath");
+        ok(parsed.get("name").getAsString().equals("open_url") && parsed.getAsJsonObject("arguments").get("url").getAsString().equals("https://example.com/CasePath"));
+        parsed=DemoAgent.parseCommand("OPEN APP com.Example.App");
+        ok(parsed.get("name").getAsString().equals("open_app") && parsed.getAsJsonObject("arguments").get("package_name").getAsString().equals("com.Example.App"));
+        ok(DemoAgent.parseCommand("mKdIr Work").getAsJsonObject("arguments").get("path").getAsString().equals("Work"));
+        ok(DemoAgent.parseCommand("dEvIcE InFo").get("name").getAsString().equals("device_info"));
         System.out.println("AgentSessionTest: "+count+" checks passed");
     }
 }

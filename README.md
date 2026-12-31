@@ -1,82 +1,80 @@
-# مدار · Madar
+# Madar
 
-[تنزيل APK](https://github.com/MITTO-m4x/EduO/releases/download/v0.1.0/Madar-v0.1.0.apk) · [الإصدارات](https://github.com/MITTO-m4x/EduO/releases) · [سورس الإصدار](https://github.com/MITTO-m4x/EduO/releases/download/v0.1.0/Madar-v0.1.0-source.zip)
+An Android AI assistant with an English interface, multiple API providers, and permission-scoped phone tools.
 
-نسخة أولية من مساعد أندرويد: شات مع مزوّد تختاره وأدوات واضحة الصلاحيات. Android 8+، واجهة عربية، من غير روت أو خدمات وصول.
+[Download APK](https://github.com/MITTO-m4x/Madar/releases/download/v0.1.1/Madar-v0.1.1.apk) · [Releases](https://github.com/MITTO-m4x/Madar/releases) · [Release source](https://github.com/MITTO-m4x/Madar/releases/download/v0.1.1/Madar-v0.1.1-source.zip)
 
-## تجربة الـAPK
+**Version:** 0.1.1 preview · **Android:** 8.0 or newer · **Owner:** [MITTO-m4x](https://github.com/MITTO-m4x)
 
-1. ثبّت [Madar-v0.1.0.apk](https://github.com/MITTO-m4x/EduO/releases/download/v0.1.0/Madar-v0.1.0.apk)، وافتح «مدار».
-2. الوضع الافتراضي **محلي**: مفيش ذكاء اصطناعي شغّال أو اتصال بمزوّد. شغّل «أدوات الجهاز»، ثم جرّب «معلومات الجهاز» أو «التطبيقات».
-3. للملفات اضغط «المجلد» واختار مجلد اختبار من منتقي أندرويد، ثم ابعت «الملفات» أو «اقرأ notes.txt».
-4. للشات الذكي افتح الإعدادات، اختار OpenAI أو Claude أو Gemini أو OpenAI-compatible، وحط **مفتاح API** وموديل صالح لحسابك. الأسماء الافتراضية قابلة للتعديل وليست فحصًا لتوافر الموديل.
-5. شغّل أدوات الجهاز مرة تانية بعد تغيير المزوّد. في وضع API، نص المحادثة ونتائج الأدوات والملفات المقروءة تُرسل إلى عنوان API المختار.
+## Get started
 
-> اشتراك ChatGPT أو Claude العادي مش مفتاح API ومش معناه إن فيه رصيد API.
+1. Install the APK and open **Madar**. The interface uses English and a left-to-right layout, independently of the phone's language.
+2. The default **Offline demo** uses fixed commands, not an on-device AI model. Enable **Device tools**, then try `Device info` or `Apps`.
+3. For file operations, tap **Folder**, select a test folder using Android's folder picker, and send `Files` or `Read notes.txt`.
+4. For AI chat, open **Settings**, choose OpenAI, Claude, Gemini, or an OpenAI-compatible provider, and enter your API key and an available model ID.
+5. Enable Device tools again after changing providers. In API mode, chat and tool results, including files the agent reads, are sent to the selected provider.
 
-## أوامر الوضع المحلي
+A ChatGPT or Claude app subscription is not an API key and does not necessarily include API credit. Default model IDs are editable suggestions, not a live availability check.
 
-الوضع المحلي أوامر ثابتة، وليس موديلًا على الجهاز. الأوامر دي تُنفّذ فعليًا بعد تفعيل الأدوات:
+## Offline demo commands
 
-| الأمر | الوظيفة |
+Commands are case-insensitive. File paths and written content keep their original case.
+
+| Command | Result |
 |---|---|
-| `معلومات الجهاز` | معلومات عامة عن أندرويد والجهاز، بدون معرّفات شخصية |
-| `التطبيقات` | عرض التطبيقات ذات واجهة تشغيل المتاحة للتطبيق |
-| `الملفات` | قائمة المجلد المختار |
-| `اقرأ notes.txt` | قراءة ملف نصي من المجلد المختار |
-| `اكتب notes.txt | أول ملاحظة` | إنشاء ملف نصي؛ لا يستبدل ملفًا موجودًا في هذا الوضع |
-| `مجلد work` | إنشاء مجلد فرعي |
-| `افتح تطبيق com.android.settings` | فتح تطبيق له واجهة تشغيل ومتاحة على جهازك |
-| `افتح رابط https://example.com` | فتح المتصفح بعد التأكيد |
+| `Device info` or `device` | Basic model, Android, locale, and battery information |
+| `Apps` | List visible applications with launcher activities |
+| `Files` | List the selected folder |
+| `Read notes.txt` | Read a UTF-8 text file from the selected folder |
+| `Write notes.txt \| First note` | Create a text file; does not replace existing files in demo mode |
+| `Mkdir work` | Create a child directory |
+| `Open app com.android.settings` | Open a visible launcher application after confirmation |
+| `Open URL https://example.com` | Open a browser after confirmation |
 
-مسار الباكيج ووجود تطبيق إعدادات مستقل بيختلفوا حسب الجهاز؛ استخدم قائمة التطبيقات عشان تجيب الباكيج الفعلي.
+Use the exact ` | ` separator, with a space on each side, when writing a file. Installed package names differ by device; use `Apps` to find an actual package name. These demo commands run locally; they are not general-purpose natural-language understanding.
 
-## الأدوات وحدودها
+## Available tools
 
-- قراءة وكتابة نصوص داخل **مجلد SAF الذي تختاره فقط**؛ رفض المسارات المطلقة و`..` وتجاوز المجلد.
-- كتابة ملف/إنشاء مجلد/فتح تطبيق/فتح رابط: موافقة مرة واحدة قبل كل عملية، مع عرض تفاصيلها.
-- لا حذف ملفات أو رسائل، ولا تنفيذ shell، ولا روت، ولا قراءة ملفات التطبيقات الخاصة.
-- فتح تطبيق آخر ينهي حلقة الأدوات؛ **النسخة دي لا تضغط أزرارًا ولا تتحكم داخل التطبيقات الأخرى**.
-- التشغيل مش مخفي: زر إيقاف ظاهر؛ المهمة تتوقف عند انتقال مدار إلى الخلفية. أفعال اكتملت قبل الإيقاف لا تتراجع تلقائيًا.
-- المحادثة في الذاكرة فقط، لا تحفظ إلى التخزين؛ يمكن نسخ النص يدويًا. لا بثّ حيّ للرد في هذه النسخة.
-- حد المهمة 10 دورات و24 استدعاء أداة. نتائج الملفات محدودة الحجم، ولا تُحمّل ملفات ثنائية كأنها نص.
-- الموديلات/خوادم OpenAI-compatible تختلف في دعم الأدوات؛ الموديل لازم يدعم function calling.
+- List, read, and write text files, and create directories **only inside the folder selected through Android's Storage Access Framework**.
+- List visible launcher apps, open an app, open an HTTPS link in an external browser, and read basic device information.
+- Confirm every write, directory creation, app launch, and browser launch. The confirmation shows the target and full proposed file content.
+- Device tools start disabled. A visible Stop button cancels ongoing work; moving Madar to the background also stops the task.
+- File reads are limited to 128 KiB with a maximum 32,000-character preview. Directory listings are bounded. Absolute paths, traversal, and binary content are rejected.
+- Agent tasks are limited to 10 rounds and 24 tool calls. Completed changes are not automatically reversed when a task stops.
+- If a document provider changes a new file's name or a write has an uncertain outcome, Madar reports a partial result and stops instead of retrying automatically.
 
-## حفظ المفاتيح والخصوصية
+**Opening an app is not controlling its interface.** This preview does not press buttons, read other apps' private data, run shell commands, request root, or use an accessibility service. It does not delete files or messages. Chat stays in memory; there is no chat database or response streaming.
 
-المفاتيح مشفّرة بـAES-GCM ومفتاح Android Keystore، بدون أي حفظ نصي أو نسخ احتياطي للتطبيق. الإعدادات العادية غير السرية في تخزين التطبيق الخاص. فشل فك التشفير يُظهر خطأ ولا يمسح المفتاح القديم تلقائيًا. ترك خانة المفتاح فارغة يحافظ على المحفوظ؛ زر مسح المفاتيح هو طريق حذفها.
+## Providers and credentials
 
-اتصالات API هي HTTPS فقط، بدون قبول شهادات مخصصة أو تخطي تحقق TLS أو إعادة توجيه المفاتيح إلى وجهات أخرى. ضبط عنوان API مخصص يعني الثقة في مشغّل العنوان الذي تختاره. مدار لا يرسل الملفات إلا كنتائج لأداة طلبها الموديل أثناء تشغيل الأدوات؛ تفعيلها موافقة على إرسال النتائج للمزوّد.
+Supported adapters: OpenAI Chat Completions, Anthropic Messages, native Gemini GenerateContent, and OpenAI-compatible HTTPS endpoints. AI replies default to English; another response language can be explicitly requested. Tool support depends on the selected model/server.
 
-## البناء على Termux
+API keys are encrypted with AES-GCM using Android Keystore. There is no plaintext fallback or application-data backup. An unreadable saved key is preserved and reported; entering a replacement is explicit. Leaving the key field empty keeps the saved key. **Clear all saved API keys** removes credentials, not provider accounts.
 
-بعد استنساخ [المشروع](https://github.com/MITTO-m4x/EduO):
+API traffic requires HTTPS with normal certificate and hostname validation. Redirects are rejected. Changing the API origin requires re-entering the key rather than silently sending an existing key to a different host. Only use endpoints you trust.
 
-```sh
-git clone https://github.com/MITTO-m4x/EduO.git
-cd EduO
-./build.sh
-```
+In API mode, enabling tools permits relevant tool results and file content to be included in provider requests. Choose an appropriate folder and avoid private data you do not want sent to the provider.
 
-المتطلبات: Java JDK، Android SDK API 34، `aapt2` و`d8` و`zipalign` و`apksigner` و`zip`، وGson 2.10.1. السكريبت يستخدم الاعتماديات الموجودة محليًا، ولا يثبّت حزمًا أو يحمّل ملفات. يلتقط Gson من ذاكرة Gradle أو من متغيّر `GSON_JAR`. يمكن تحديد `ANDROID_JAR`.
-
-بديل لبيئة Android Studio/Gradle قياسية: `gradle :app:assembleDebug` من نفس مجلد المشروع. سكريبت Termux هو مسار البناء الذي يُختبر هنا.
+## Build on Termux
 
 ```sh
-./test.sh
+git clone https://github.com/MITTO-m4x/Madar.git
+cd Madar
+./test.sh && ./build.sh
 ```
 
-اختبارات JVM لا تستدعي مزوّدًا حيًا أو تنفّذ أدوات على الهاتف؛ تختبر تحويلات بروتوكولات API والتحقق من الإعدادات والمسارات. APK بتوقيع تطوير محلي ثابت داخل مجلد مستثنى من نسخ المصدر، وليس إصدار متجر جاهزًا للنشر.
+Requirements: a Java JDK, Android SDK API 34, `aapt2`, `d8`, `zipalign`, `apksigner`, `zip`, and Gson 2.10.1. The scripts use locally installed dependencies; they do not download packages. Gson is discovered in the Gradle cache or through `GSON_JAR`; set `ANDROID_JAR` to override the SDK platform jar. `ANDROID_HOME` and `ANDROID_SDK_ROOT` are supported.
 
-## تحقق مطلوب على الهاتف
+Build output: `build/Madar-preview.apk`. The script creates a local development signing key under the ignored `.signing` directory. Keys are never included in Git or release source archives. The published preview uses a development certificate, not a store signing key.
 
-- تثبيت وفتح الواجهة، ثم تجربة الوضع المحلي.
-- اختيار مجلد اختبار، قراءة ملف، رفض كتابة ثم قبولها، والتحقق من رفض استبدال ملف دون إذن.
-- تغيير اتجاه الشاشة والخروج أثناء الطلب والإيقاف أثناء انتظار الموافقة.
-- إضافة مفتاح من حسابك، واختبار كل مزوّد فعليًا.
+For a standard Android Studio/Gradle environment, `gradle :app:assembleDebug` is an alternative; the Termux script is the build path tested here.
 
-لا توصف هذه الاختبارات التفاعلية أو اتصال API بأنها ناجحة إلا بعد تنفيذها. راجع [سجل التحقق](docs/VERIFICATION.md) لنتائج ما نُفّذ فعلًا.
+## Verification and limits
 
-## صاحب المشروع
+See [verification](docs/VERIFICATION.md) and [release notes](docs/RELEASE_NOTES.md). JVM tests check protocol adapters, tool schemas, settings, path validation, and English application text without calling a live API or performing Android file operations.
 
-[MITTO-m4x](https://github.com/MITTO-m4x) · الإصدار الحالي معاينة مبكرة، وليس إصدار متجر.
+**Live provider requests, Android Keystore behavior, SAF operations, and interactive UI execution still require testing on the device.** A successful build and passing JVM tests are not a claim that those runtime checks were performed.
+
+## Updating
+
+Version 0.1.1 keeps the original application ID and preview signing certificate, and increases the Android version code. Install it over the earlier preview to retain existing application settings. Historical release artifacts remain available; use the latest version for the English interface.

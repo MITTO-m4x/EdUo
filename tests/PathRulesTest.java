@@ -10,7 +10,7 @@ public final class PathRulesTest {
     public static void main(String[] args) {
         equal(PathRules.segments("", true).size(), 0);
         equal(PathRules.segments("notes.txt", false), Arrays.asList("notes.txt"));
-        equal(PathRules.segments("ملاحظات/今日.txt", false), Arrays.asList("ملاحظات", "今日.txt"));
+        equal(PathRules.segments("résumé/今日.txt", false), Arrays.asList("résumé", "今日.txt"));
         equal(PathRules.segments("é/e\u0301/📁.txt", false), Arrays.asList("é", "e\u0301", "📁.txt"));
         equal(PathRules.segments("space name/literal%2e%2e", false), Arrays.asList("space name", "literal%2e%2e"));
         equal(PathRules.segments(repeat("a", 255), false).size(), 1);

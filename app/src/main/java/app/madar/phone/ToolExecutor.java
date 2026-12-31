@@ -151,27 +151,27 @@ public final class ToolExecutor {
                 byte[] bytes = encode(content);
                 if (bytes.length > MAX_BYTES) throw new IllegalArgumentException("Text exceeds 128 KiB");
                 boolean overwrite = bool(args, "overwrite", false);
-                return "كتابة ملف داخل المجلد المختار: " + visible(path, 2600)
-                        + "\nاستبدال ملف موجود: " + (overwrite ? "نعم" : "لا")
-                        + "\nالحجم: " + bytes.length + " بايت\n\nالمحتوى الكامل:\n" + content;
+                return "Write a file inside the selected folder: " + visible(path, 2600)
+                        + "\nReplace an existing file: " + (overwrite ? "Yes" : "No")
+                        + "\nSize: " + bytes.length + " bytes\n\nComplete content:\n" + content;
             }
             case "create_directory":
                 checkKeys(args, "path");
-                return "إنشاء مجلد داخل المجلد المختار: " + visible(pathArgument(args, false, false), 2600);
+                return "Create a directory inside the selected folder: " + visible(pathArgument(args, false, false), 2600);
             case "open_app":
                 checkKeys(args, "package_name");
-                return "فتح التطبيق وتسليم التحكم إليه: " + packageName(args);
+                return "Open this application and hand control to it: " + packageName(args);
             case "open_url":
                 checkKeys(args, "url");
-                return "فتح الرابط في متصفح خارجي وتسليم التحكم إليه:\n" + httpsUrl(args).toASCIIString();
+                return "Open this URL in an external browser:\n" + httpsUrl(args).toASCIIString();
             case "list_files":
                 checkKeys(args, "path");
-                return "عرض ملفات المجلد: " + visible(pathArgument(args, true, true), 2600);
+                return "List files in folder: " + visible(pathArgument(args, true, true), 2600);
             case "read_text":
                 checkKeys(args, "path", "max_chars");
-                return "قراءة الملف: " + visible(pathArgument(args, false, false), 2600);
-            case "list_apps": return "عرض التطبيقات القابلة للفتح";
-            case "device_info": return "قراءة معلومات الجهاز الأساسية";
+                return "Read file: " + visible(pathArgument(args, false, false), 2600);
+            case "list_apps": return "List available launcher applications";
+            case "device_info": return "Read basic device information";
             default: throw new IllegalArgumentException("Unknown tool");
         }
     }
