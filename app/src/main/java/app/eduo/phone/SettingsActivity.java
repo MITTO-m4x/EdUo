@@ -49,13 +49,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Full-screen, explicit-save settings. No network operation runs on opening this page. */
 public final class SettingsActivity extends Activity {
     private static final int BG = 0xFF080B10;
-    private static final int PANEL = 0xFF111820;
+    private static final int PANEL = 0xFF10161D;
     private static final int TEXT = 0xFFF2F6FC;
-    private static final int MUTED = 0xFF91A0B3;
+    private static final int MUTED = 0xFF9AA7B6;
     private static final int ACCENT = 0xFFA9D8FF;
-    private static final int BORDER = 0xFF263546;
+    private static final int BORDER = 0xFF25303C;
     private static final int EXPORT = 301;
     private static final String[] TABS = {"PROVIDERS", "MODELS", "AGENT", "PRIVACY", "ABOUT"};
+    private static final String[] API_TYPES = {"auto", "chat_completions", "responses"};
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final List<LinearLayout> pages = new ArrayList<>();
     private final List<Button> tabs = new ArrayList<>();
@@ -64,7 +65,9 @@ public final class SettingsActivity extends Activity {
     private final List<String> modelLabels = new ArrayList<>();
     private SettingsStore store;
     private String providerId;
-    private Spinner providerSpinner;
+    private Spinner providerSpinner, apiTypeSpinner;
+    private LinearLayout apiTypeControls;
+    private String formApiType = "auto";
     private EditText endpoint, model, key, maxTokens, temperature, connectTimeout, readTimeout;
     private EditText rounds, calls, contextChars, systemPrompt, search;
     private CheckBox useTemperature, fileRead, fileWrite, apps, browser, device, confirmReads;
@@ -106,7 +109,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout heading = column();
         heading.setPadding(dp(12), 0, 0, 0);
         heading.addView(text("Settings", 28, TEXT, true));
-        heading.addView(text("EdUo / 0.4.0", 12, MUTED, false));
+        heading.addView(text("EdUo / 0.5.0", 12, MUTED, false));
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(header);
         HorizontalScrollView tabScroll = new HorizontalScrollView(this);
@@ -183,6 +186,27 @@ public final class SettingsActivity extends Activity {
         providerSpinner.setPopupBackgroundDrawable(shape(PANEL, 12));
         card.addView(providerSpinner, new LinearLayout.LayoutParams(-1, dp(52)));
         providerNotes = note(card, "");
+        apiTypeControls = column();
+        label(apiTypeControls, "API format");
+        apiTypeSpinner = new Spinner(this);
+        apiTypeSpinner.setContentDescription("API format");
+        ArrayAdapter<String> formats = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,
+                new String[]{"Auto", "Chat Completions", "Responses"});
+        formats.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        apiTypeSpinner.setAdapter(formats);
+        apiTypeSpinner.setPopupBackgroundDrawable(shape(PANEL, 12));
+        apiTypeControls.addView(apiTypeSpinner, new LinearLayout.LayoutParams(-1, dp(52)));
+        note(apiTypeControls, "Choose Responses when your endpoint requires it. Auto starts with Chat Completions and switches only after an explicit endpoint-retirement error.");
+        card.addView(apiTypeControls);
+        apiTypeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (view instanceof TextView) ((TextView)view).setTextColor(TEXT);
+                String selected = API_TYPES[position];
+                if (loading || selected.equals(formApiType)) return;
+                formApiType = selected; dirty = true;
+            }
+        });
         endpoint = field(card, "API base URL", "https://…", false, false);
         model = field(card, "Model ID", "Exact model identifier", false, false);
         key = field(card, "API key", "Leave empty to keep the saved key", false, false);
@@ -357,10 +381,10 @@ public final class SettingsActivity extends Activity {
     }
 
     private void buildAbout(LinearLayout page) {
-        intro(page, "EdUo", "Version 0.4.0 · Native Android · English interface");
+        intro(page, "EdUo", "Version 0.5.0 · Native Android · English interface");
         LinearLayout architecture = card(page);
         label(architecture, "Provider engines");
-        note(architecture, "OpenAI-compatible chat APIs, Anthropic Messages and Google Gemini. Built-in presets and separate custom profiles keep provider settings independent. API compatibility and model access depend on your provider and account.");
+        note(architecture, "OpenAI-compatible Chat Completions and Responses APIs, Anthropic Messages and Google Gemini. Built-in presets and separate custom profiles keep provider settings independent. API compatibility and model access depend on your provider and account.");
         label(architecture, "On-device boundaries");
         note(architecture, "Offline demo is local. External providers need network access. File operations use Android’s explicitly selected folder. App visibility and launches remain subject to Android restrictions; no root, shell or hidden service is used.");
         LinearLayout verification = card(page);
@@ -382,6 +406,10 @@ public final class SettingsActivity extends Activity {
 
     private void applyConfig(Config config) {
         loading = true;
+        formApiType = config.apiType;
+        apiTypeControls.setVisibility("openai".equals(config.protocol()) ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < API_TYPES.length; i++)
+            if (API_TYPES[i].equals(formApiType)) apiTypeSpinner.setSelection(i);
         endpoint.setText(config.baseUrl);
         model.setText(config.model);
         key.setText("");
@@ -445,7 +473,7 @@ public final class SettingsActivity extends Activity {
         }
         Config cfg = new Config(providerId, suppliedKey, value(model), url,
                 integer(maxTokens, "Maximum output tokens"), integer(connectTimeout, "Connection timeout"),
-                integer(readTimeout, "Response timeout"), temp, systemPrompt.getText().toString());
+                integer(readTimeout, "Response timeout"), temp, systemPrompt.getText().toString(), formApiType);
         cfg.validateForStorage();
         if (discovery && provider().requiresKey && cfg.apiKey.isEmpty()) {
             throw new IllegalArgumentException("Enter an API key for " + provider().name + " before fetching models.");
