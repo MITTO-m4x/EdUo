@@ -1,0 +1,16 @@
+/.gradle/
+/build/
+/app/build/
+/.signing/
+/local.properties
+*.apk
+*.idsig
+
+# Never publish credentials or signing material.
+*.keystore
+*.jks
+*.p12
+*.pem
+.env
+.env.*
+!/.env.example
