@@ -21,7 +21,7 @@ sed 's/<manifest xmlns:/<manifest package="app.madar.phone" xmlns:/' app/src/mai
 aapt2 compile --dir app/src/main/res -o "$OUT/resources.zip"
 aapt2 link -I "$ANDROID_JAR" --manifest "$OUT/AndroidManifest.xml" \
     --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 34 \
-    --version-code 4 --version-name 0.3.0 -o "$OUT/resources.apk" "$OUT/resources.zip"
+    --version-code 5 --version-name 0.4.0 -o "$OUT/resources.apk" "$OUT/resources.zip"
 find app/src/main/java "$OUT/gen" -name '*.java' | LC_ALL=C sort > "$OUT/sources.txt"
 javac --release 8 -encoding UTF-8 -Xlint:unchecked -cp "$ANDROID_JAR:$GSON_JAR" \
     -d "$OUT/classes" @"$OUT/sources.txt"
