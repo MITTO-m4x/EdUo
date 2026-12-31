@@ -14,6 +14,15 @@ public final class AiClient {
     private final Object lock = new Object();
     private HttpsURLConnection active;
     private AtomicBoolean activeFlag;
+    private final Set<String> responseEndpoints = new HashSet<>();
+
+    private static final class ApiFailure extends IOException {
+        final int status;
+        final String response;
+        ApiFailure(int status, String response, String key) {
+            super(apiError(status, response, key)); this.status = status; this.response = response;
+        }
+    }
 
     public void cancel() {
         HttpsURLConnection connection;
@@ -30,12 +39,30 @@ public final class AiClient {
         check(cancelled);
         if ("demo".equals(cfg.provider)) return assistant("Offline demo is ready. Try a device command.", new JsonArray());
         cfg.validate();
+        boolean compatible = "openai".equals(cfg.protocol());
+        boolean automatic = compatible && "auto".equals(cfg.apiType);
+        String endpointKey = cfg.provider + "\n" + cfg.apiBaseUrl();
+        boolean remembered;
+        synchronized (lock) { remembered = automatic && responseEndpoints.contains(endpointKey); }
+        Config selected = remembered ? cfg.withApiType("responses") : cfg;
+        try { return requestOnce(selected, messages, tools, cancelled); }
+        catch (ApiFailure failure) {
+            if (!automatic || selected.usesResponses() || !requiresResponses(failure.status, failure.response)) throw failure;
+            check(cancelled);
+            JsonObject reply = requestOnce(cfg.withApiType("responses"), messages, tools, cancelled);
+            synchronized (lock) { responseEndpoints.add(endpointKey); }
+            return reply;
+        }
+    }
+
+    private JsonObject requestOnce(Config cfg, JsonArray messages, JsonArray tools, AtomicBoolean cancelled) throws Exception {
+        check(cancelled);
         JsonObject payload = buildPayload(cfg, messages, tools);
         byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
-        String base = cfg.baseUrl.replaceAll("/+$", "");
+        String base = cfg.apiBaseUrl();
         String suffix = "claude".equals(cfg.protocol()) ? "/messages"
                 : "gemini".equals(cfg.protocol()) ? "/models/" + modelSegment(cfg.model) + ":generateContent"
-                : "/chat/completions";
+                : cfg.usesResponses() ? "/responses" : "/chat/completions";
         HttpsURLConnection connection = (HttpsURLConnection)new URL(base + suffix).openConnection();
         synchronized (lock) {
             check(cancelled); activeFlag = cancelled; active = connection;
@@ -62,12 +89,15 @@ public final class AiClient {
             InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
             String response = read(stream, cancelled);
             check(cancelled);
-            if (status < 200 || status >= 300) throw new IOException(apiError(status, response, cfg.apiKey));
+            if (status < 200 || status >= 300) throw new ApiFailure(status, response, cfg.apiKey);
             JsonElement parsed;
             try { parsed = JsonParser.parseString(response); }
             catch (RuntimeException e) { throw new IOException("API returned invalid JSON."); }
             if (!parsed.isJsonObject()) throw new IOException("API returned an unexpected response.");
-            return parseResponse(cfg.provider, parsed.getAsJsonObject());
+            return cfg.usesResponses() ? ResponsesCodec.parseResponse(parsed.getAsJsonObject())
+                    : parseResponse(cfg.provider, parsed.getAsJsonObject());
+        } catch (ApiFailure e) {
+            check(cancelled); throw e;
         } catch (IOException e) {
             check(cancelled);
             throw new IOException(scrub(e.getMessage(), cfg.apiKey));
@@ -83,6 +113,7 @@ public final class AiClient {
     static JsonObject buildPayload(Config cfg, JsonArray messages, JsonArray tools) {
         if (messages == null || messages.size() == 0) throw new IllegalArgumentException("Messages required");
         JsonArray available = tools == null || !cfg.supportsTools() ? new JsonArray() : tools;
+        if (cfg.usesResponses()) return ResponsesCodec.buildPayload(cfg, messages, available);
         switch (cfg.protocol()) {
             case "claude": return claudePayload(cfg, messages, available);
             case "gemini": return geminiPayload(cfg, messages, available);
@@ -312,11 +343,29 @@ public final class AiClient {
         }
     }
     private static String apiError(int status,String response,String key){
+        if (requiresResponses(status, response))
+            return "API HTTP 400: This endpoint requires Responses API. Choose Responses in Settings > Providers > API format.";
         String detail="";
         try{JsonObject root=JsonParser.parseString(response).getAsJsonObject();JsonElement error=root.get("error");
             if(error!=null&&error.isJsonObject())detail=str(error.getAsJsonObject(),"message");
         }catch(RuntimeException ignored){}
         return "API HTTP "+status+(detail.isEmpty()?". Check API key, model, quota and base URL.":": "+scrub(detail,key));
+    }
+    /** Retry only an explicit endpoint retirement, never an authentication or transient failure. */
+    static boolean requiresResponses(int status, String response) {
+        if (status != 400 || response == null) return false;
+        try {
+            JsonObject root = JsonParser.parseString(response).getAsJsonObject();
+            JsonElement error = root.get("error");
+            if (error == null || !error.isJsonObject()) return false;
+            String message = str(error.getAsJsonObject(), "message").toLowerCase(Locale.ROOT);
+            if (!message.contains("/chat/completions") || !message.contains("/responses")) return false;
+            return message.contains("disabled") || message.contains("discontinued")
+                || message.contains("deprecated") || message.contains("no longer")
+                || message.contains("not supported") || message.contains("removed")
+                || message.contains("replaced") || message.contains("migrate")
+                || message.contains("\u5df2\u505c\u7528");
+        } catch (RuntimeException ignored) { return false; }
     }
     private static String scrub(String value,String key){
         if(value==null||value.isEmpty())return "Network request failed. Check your connection.";
