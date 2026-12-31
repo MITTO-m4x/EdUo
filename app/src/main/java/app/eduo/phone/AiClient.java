@@ -1,4 +1,4 @@
-package app.madar.phone;
+package app.eduo.phone;
 
 import com.google.gson.*;
 import javax.net.ssl.HttpsURLConnection;
@@ -33,8 +33,8 @@ public final class AiClient {
         JsonObject payload = buildPayload(cfg, messages, tools);
         byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
         String base = cfg.baseUrl.replaceAll("/+$", "");
-        String suffix = "claude".equals(cfg.provider) ? "/messages"
-                : "gemini".equals(cfg.provider) ? "/models/" + modelSegment(cfg.model) + ":generateContent"
+        String suffix = "claude".equals(cfg.protocol()) ? "/messages"
+                : "gemini".equals(cfg.protocol()) ? "/models/" + modelSegment(cfg.model) + ":generateContent"
                 : "/chat/completions";
         HttpsURLConnection connection = (HttpsURLConnection)new URL(base + suffix).openConnection();
         synchronized (lock) {
@@ -43,15 +43,15 @@ public final class AiClient {
         try {
             connection.setRequestMethod("POST");
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
+            connection.setConnectTimeout(cfg.connectTimeoutSeconds * 1000); connection.setReadTimeout(cfg.readTimeoutSeconds * 1000);
             connection.setDoOutput(true); connection.setUseCaches(false);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("Accept-Encoding", "identity");
-            if ("claude".equals(cfg.provider)) {
+            if ("claude".equals(cfg.protocol())) {
                 connection.setRequestProperty("x-api-key", cfg.apiKey);
                 connection.setRequestProperty("anthropic-version", "2023-06-01");
-            } else if ("gemini".equals(cfg.provider)) connection.setRequestProperty("x-goog-api-key", cfg.apiKey);
+            } else if ("gemini".equals(cfg.protocol())) connection.setRequestProperty("x-goog-api-key", cfg.apiKey);
             else if (!cfg.apiKey.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + cfg.apiKey);
             connection.setFixedLengthStreamingMode(body.length);
             check(cancelled);
@@ -82,8 +82,8 @@ public final class AiClient {
 
     static JsonObject buildPayload(Config cfg, JsonArray messages, JsonArray tools) {
         if (messages == null || messages.size() == 0) throw new IllegalArgumentException("Messages required");
-        JsonArray available = tools == null ? new JsonArray() : tools;
-        switch (cfg.provider) {
+        JsonArray available = tools == null || !cfg.supportsTools() ? new JsonArray() : tools;
+        switch (cfg.protocol()) {
             case "claude": return claudePayload(cfg, messages, available);
             case "gemini": return geminiPayload(cfg, messages, available);
             case "openai": case "custom": return openaiPayload(cfg, messages, available);
@@ -93,6 +93,7 @@ public final class AiClient {
 
     static JsonObject parseResponse(String provider, JsonObject response) throws IOException {
         try {
+            if (!"custom".equals(provider)) provider = ProviderCatalog.get(provider).protocol;
             if (response.has("error")) throw new IOException("The provider returned an API error.");
             switch (provider) {
                 case "claude": return parseClaude(response);
@@ -107,7 +108,8 @@ public final class AiClient {
 
     private static JsonObject openaiPayload(Config cfg, JsonArray messages, JsonArray tools) {
         JsonObject body = new JsonObject(); body.addProperty("model", cfg.model);
-        body.addProperty("custom".equals(cfg.provider) ? "max_tokens" : "max_completion_tokens", 4096);
+        body.addProperty("openai".equals(cfg.provider) ? "max_completion_tokens" : "max_tokens", cfg.maxOutputTokens);
+        if (cfg.temperature != null) body.addProperty("temperature", cfg.temperature);
         JsonArray mapped = new JsonArray();
         for (JsonElement e : messages) {
             JsonObject m = e.getAsJsonObject(), copy = new JsonObject();
@@ -123,7 +125,8 @@ public final class AiClient {
     }
 
     private static JsonObject claudePayload(Config cfg, JsonArray messages, JsonArray tools) {
-        JsonObject body = new JsonObject(); body.addProperty("model", cfg.model); body.addProperty("max_tokens", 4096);
+        JsonObject body = new JsonObject(); body.addProperty("model", cfg.model); body.addProperty("max_tokens", cfg.maxOutputTokens);
+        if (cfg.temperature != null) body.addProperty("temperature", cfg.temperature);
         JsonArray mapped = new JsonArray(); StringBuilder system = new StringBuilder();
         for (JsonElement value : messages) {
             JsonObject m = value.getAsJsonObject(); String role = str(m, "role");
@@ -211,7 +214,9 @@ public final class AiClient {
         }
         if(system.length()>0){JsonArray p=new JsonArray();p.add(geminiText(system.toString()));JsonObject s=new JsonObject();s.add("parts",p);body.add("systemInstruction",s);}
         body.add("contents",contents);
-        JsonObject generation=new JsonObject();generation.addProperty("maxOutputTokens",4096);body.add("generationConfig",generation);
+        JsonObject generation=new JsonObject();generation.addProperty("maxOutputTokens",cfg.maxOutputTokens);
+        if (cfg.temperature != null) generation.addProperty("temperature",cfg.temperature);
+        body.add("generationConfig",generation);
         if(tools.size()>0){
             JsonArray declarations=new JsonArray();
             for(JsonElement e:tools){JsonObject f=e.getAsJsonObject().getAsJsonObject("function"),d=new JsonObject();
