@@ -75,7 +75,7 @@ public final class ModelCatalogClient {
             if (ProviderCatalog.get(cfg.provider).requiresKey && cfg.apiKey.isEmpty()) {
                 throw new IllegalArgumentException("Enter an API key before fetching models.");
             }
-            String base = validatedBase(cfg.baseUrl);
+            String base = validatedBase(cfg.apiBaseUrl());
             Map<String, Model> models = new LinkedHashMap<>();
             String token = "";
             for (int page = 0; page < MAX_PAGES; page++) {
