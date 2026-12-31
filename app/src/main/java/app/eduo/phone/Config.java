@@ -2,6 +2,7 @@ package app.eduo.phone;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Locale;
 
 /** Immutable, editable provider configuration. No Android dependencies. */
 public final class Config {
@@ -14,6 +15,7 @@ public final class Config {
     public final int readTimeoutSeconds;
     public final Double temperature;
     public final String systemPrompt;
+    public final String apiType;
 
     public Config(String provider, String apiKey, String model, String baseUrl) {
         this(provider, apiKey, model, baseUrl, 4096, 20, 60, null, "");
@@ -22,6 +24,13 @@ public final class Config {
     public Config(String provider, String apiKey, String model, String baseUrl,
                   int maxOutputTokens, int connectTimeoutSeconds, int readTimeoutSeconds,
                   Double temperature, String systemPrompt) {
+        this(provider, apiKey, model, baseUrl, maxOutputTokens, connectTimeoutSeconds,
+                readTimeoutSeconds, temperature, systemPrompt, "auto");
+    }
+
+    public Config(String provider, String apiKey, String model, String baseUrl,
+                  int maxOutputTokens, int connectTimeoutSeconds, int readTimeoutSeconds,
+                  Double temperature, String systemPrompt, String apiType) {
         this.provider = ProviderCatalog.get(provider).id;
         this.apiKey = clean(apiKey);
         this.model = clean(model);
@@ -31,6 +40,7 @@ public final class Config {
         this.readTimeoutSeconds = readTimeoutSeconds;
         this.temperature = temperature;
         this.systemPrompt = systemPrompt == null ? "" : systemPrompt;
+        this.apiType = apiType == null ? "auto" : clean(apiType).toLowerCase(Locale.ROOT);
     }
 
     /** Defaults are editable suggestions, not a live model-availability check. */
@@ -42,6 +52,33 @@ public final class Config {
     public String displayName() { return ProviderCatalog.get(provider).name; }
     public String protocol() { return ProviderCatalog.get(provider).protocol; }
     public boolean supportsTools() { return ProviderCatalog.get(provider).supportsTools; }
+
+    public Config withApiType(String type) {
+        return new Config(provider, apiKey, model, baseUrl, maxOutputTokens,
+                connectTimeoutSeconds, readTimeoutSeconds, temperature, systemPrompt, type);
+    }
+
+    public boolean usesResponses() {
+        return "openai".equals(protocol()) && ("responses".equals(apiType)
+                || ("auto".equals(apiType) && endpointPath().endsWith("/responses")));
+    }
+
+    /** Accept a base URL or either full compatible endpoint without appending it twice. */
+    public String apiBaseUrl() {
+        String base = baseUrl.replaceAll("/+$", "");
+        if ("openai".equals(protocol())) {
+            for (String suffix : new String[]{"/chat/completions", "/responses"})
+                if (endpointPath().endsWith(suffix)) return base.substring(0, base.length() - suffix.length());
+        }
+        return base;
+    }
+
+    private String endpointPath() {
+        try {
+            String path = new URI(baseUrl.replaceAll("/+$", "")).getRawPath();
+            return path == null ? "" : path;
+        } catch (URISyntaxException e) { return ""; }
+    }
 
     /** Validates a configuration before making a real provider request. */
     public void validate() throws IllegalArgumentException {
@@ -56,6 +93,10 @@ public final class Config {
     // Profiles may be incomplete while being edited; keys never enter metadata JSON.
     void validateForStorage() throws IllegalArgumentException {
         ProviderCatalog.get(provider);
+        if (!"auto".equals(apiType) && !"chat_completions".equals(apiType) && !"responses".equals(apiType))
+            throw new IllegalArgumentException("Choose Auto, Chat Completions, or Responses as the API format.");
+        if (!"openai".equals(protocol()) && !"auto".equals(apiType))
+            throw new IllegalArgumentException("API format selection is available for OpenAI-compatible providers.");
         if (apiKey.length() > 4096) throw new IllegalArgumentException("The API key is too long.");
         if (model.length() > 512) throw new IllegalArgumentException("The model name is too long.");
         if (maxOutputTokens < 256 || maxOutputTokens > 65536) {
