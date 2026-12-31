@@ -11,9 +11,9 @@
         <item name="android:colorAccent">#A9D8FF</item>
         <item name="android:colorBackground">#080B10</item>
         <item name="android:textColorPrimary">#F2F6FC</item>
-        <item name="android:textColorSecondary">#91A0B3</item>
-        <item name="android:colorButtonNormal">#111820</item>
-        <item name="android:colorControlNormal">#91A0B3</item>
+        <item name="android:textColorSecondary">#9AA7B6</item>
+        <item name="android:colorButtonNormal">#10161D</item>
+        <item name="android:colorControlNormal">#9AA7B6</item>
         <item name="android:colorControlActivated">#A9D8FF</item>
         <item name="android:colorControlHighlight">#26A9D8FF</item>
         <item name="android:textColorHighlight">#40A9D8FF</item>
