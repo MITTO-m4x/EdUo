@@ -5,9 +5,11 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -46,11 +48,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Full-screen, explicit-save settings. No network operation runs on opening this page. */
 public final class SettingsActivity extends Activity {
-    private static final int BG = Color.rgb(12, 17, 27);
-    private static final int PANEL = Color.rgb(21, 30, 44);
-    private static final int TEXT = Color.rgb(234, 241, 249);
-    private static final int MUTED = Color.rgb(163, 179, 197);
-    private static final int MINT = Color.rgb(131, 232, 192);
+    private static final int BG = 0xFF080B10;
+    private static final int PANEL = 0xFF111820;
+    private static final int TEXT = 0xFFF2F6FC;
+    private static final int MUTED = 0xFF91A0B3;
+    private static final int ACCENT = 0xFFA9D8FF;
+    private static final int BORDER = 0xFF263546;
     private static final int EXPORT = 301;
     private static final String[] TABS = {"PROVIDERS", "MODELS", "AGENT", "PRIVACY", "ABOUT"};
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -95,24 +98,28 @@ public final class SettingsActivity extends Activity {
         root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         root.setSaveEnabled(false);
         root.setSaveFromParentEnabled(false);
-        root.setPadding(dp(16), dp(10), dp(16), dp(10));
+        root.setPadding(dp(20), dp(12), dp(20), dp(12));
         LinearLayout header = row();
         Button back = button("‹ Back", false);
         back.setOnClickListener(v -> requestBack());
         header.addView(back);
         LinearLayout heading = column();
         heading.setPadding(dp(12), 0, 0, 0);
-        heading.addView(text("Settings", 25, TEXT, true));
-        heading.addView(text("EdUo 0.3.0", 12, MUTED, false));
+        heading.addView(text("Settings", 28, TEXT, true));
+        heading.addView(text("EdUo / 0.4.0", 12, MUTED, false));
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(header);
         HorizontalScrollView tabScroll = new HorizontalScrollView(this);
         tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setClipToPadding(false);
+        tabScroll.setPadding(0, dp(14), 0, dp(8));
         LinearLayout tabRow = row();
         for (int i = 0; i < TABS.length; i++) {
             final int index = i;
-            Button tab = button(TABS[i], false);
-            tab.setTextSize(12);
+            String label = TABS[i].substring(0, 1) + TABS[i].substring(1).toLowerCase(Locale.ENGLISH);
+            Button tab = button(label, false);
+            tab.setTextSize(13);
+            tab.setContentDescription(label + " settings tab");
             tab.setOnClickListener(v -> selectTab(index));
             tabs.add(tab);
             tabRow.addView(tab);
@@ -121,11 +128,13 @@ public final class SettingsActivity extends Activity {
         root.addView(tabScroll);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
         LinearLayout content = column();
         scroll.addView(content);
         for (int i = 0; i < TABS.length; i++) {
             LinearLayout page = column();
-            page.setPadding(0, dp(12), 0, dp(24));
+            page.setPadding(0, dp(12), 0, dp(20));
             pages.add(page);
             content.addView(page, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -138,10 +147,16 @@ public final class SettingsActivity extends Activity {
         error = text("", 13, Color.rgb(255, 183, 170), false);
         error.setVisibility(View.GONE);
         root.addView(error);
+        LinearLayout footer = column();
+        footer.setPadding(0, dp(12), 0, 0);
         Button save = button("Save changes", true);
         save.setOnClickListener(v -> save());
-        root.addView(save, new LinearLayout.LayoutParams(-1, dp(52)));
-        root.addView(text("Changes stay on this device until you explicitly save.", 11, MUTED, false));
+        footer.addView(save, new LinearLayout.LayoutParams(-1, dp(52)));
+        TextView saveNote = text("Save to apply your settings.", 11, MUTED, false);
+        saveNote.setGravity(Gravity.CENTER);
+        saveNote.setPadding(0, dp(8), 0, 0);
+        footer.addView(saveNote);
+        root.addView(footer);
         setContentView(root);
         Config current = store.current();
         String startupError = store.lastError();
@@ -231,7 +246,7 @@ public final class SettingsActivity extends Activity {
     private void buildModels(LinearLayout page) {
         intro(page, "Models & generation", "Suggestions are examples, not live availability. Model discovery is explicit, uses the current unsaved endpoint and key, and never sends a chat request.");
         LinearLayout catalog = card(page);
-        selectedModel = text("", 17, MINT, true);
+        selectedModel = text("", 17, ACCENT, true);
         catalog.addView(selectedModel);
         suggested = column();
         catalog.addView(suggested);
@@ -342,7 +357,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void buildAbout(LinearLayout page) {
-        intro(page, "EdUo", "Version 0.3.0 · Native Android · English interface");
+        intro(page, "EdUo", "Version 0.4.0 · Native Android · English interface");
         LinearLayout architecture = card(page);
         label(architecture, "Provider engines");
         note(architecture, "OpenAI-compatible chat APIs, Anthropic Messages and Google Gemini. Built-in presets and separate custom profiles keep provider settings independent. API compatibility and model access depend on your provider and account.");
@@ -616,7 +631,8 @@ public final class SettingsActivity extends Activity {
         for (int i = 0; i < pages.size(); i++) {
             pages.get(i).setVisibility(i == index ? View.VISIBLE : View.GONE);
             tabs.get(i).setTextColor(i == index ? BG : MUTED);
-            tabs.get(i).setBackground(shape(i == index ? MINT : PANEL, 12));
+            tabs.get(i).setBackground(interactive(i == index ? ACCENT : PANEL, 14));
+            tabs.get(i).setSelected(i == index);
         }
     }
 
@@ -638,14 +654,14 @@ public final class SettingsActivity extends Activity {
     }
 
     private void intro(LinearLayout parent, String title, String description) {
-        parent.addView(text(title, 23, TEXT, true));
+        parent.addView(text(title, 24, TEXT, true));
         note(parent, description);
     }
 
     private LinearLayout card(LinearLayout parent) {
         LinearLayout view = column();
-        view.setPadding(dp(16), dp(16), dp(16), dp(16));
-        view.setBackground(shape(PANEL, 18));
+        view.setPadding(dp(18), dp(18), dp(18), dp(18));
+        view.setBackground(shape(PANEL, 22));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, dp(12), 0, dp(4));
         parent.addView(view, params);
@@ -661,7 +677,9 @@ public final class SettingsActivity extends Activity {
         view.setHint(hint);
         view.setSingleLine(true);
         view.setPadding(dp(12), dp(12), dp(12), dp(12));
-        view.setBackground(shape(BG, 10));
+        view.setBackground(shape(BG, 13));
+        view.setMinHeight(dp(50));
+        view.setBackgroundTintList(null);
         view.setSaveEnabled(false);
         view.setSaveFromParentEnabled(false);
         view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -678,7 +696,8 @@ public final class SettingsActivity extends Activity {
         box.setText(title);
         box.setTextColor(TEXT);
         box.setTextSize(14);
-        box.setButtonTintList(android.content.res.ColorStateList.valueOf(MINT));
+        box.setButtonTintList(new ColorStateList(new int[][]{
+                new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{ACCENT, MUTED}));
         box.setChecked(checked);
         box.setMinHeight(dp(48));
         box.setSaveEnabled(false);
@@ -705,6 +724,7 @@ public final class SettingsActivity extends Activity {
         view.setTextSize(size);
         view.setTextColor(color);
         view.setLineSpacing(dp(3), 1f);
+        view.setFontFeatureSettings("kern");
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
     }
@@ -714,10 +734,17 @@ public final class SettingsActivity extends Activity {
         button.setText(title);
         button.setAllCaps(false);
         button.setTextSize(14);
-        button.setTextColor(primary ? BG : MINT);
-        button.setBackground(shape(primary ? MINT : PANEL, 12));
+        button.setTextColor(new ColorStateList(new int[][]{
+                new int[]{-android.R.attr.state_enabled}, new int[]{}},
+                new int[]{0xFF647185, primary ? BG : TEXT}));
+        button.setBackground(interactive(primary ? ACCENT : PANEL, 14));
+        button.setBackgroundTintList(null);
         button.setPadding(dp(16), dp(10), dp(16), dp(10));
         button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setStateListAnimator(null);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMargins(0, dp(5), dp(6), dp(5));
         button.setLayoutParams(params);
@@ -728,7 +755,13 @@ public final class SettingsActivity extends Activity {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(radius));
+        if (color != ACCENT) shape.setStroke(dp(1), BORDER);
         return shape;
+    }
+
+    private RippleDrawable interactive(int color, int radius) {
+        int ripple = color == ACCENT ? 0x26080B10 : 0x26A9D8FF;
+        return new RippleDrawable(ColorStateList.valueOf(ripple), shape(color, radius), null);
     }
 
     private LinearLayout column() {
