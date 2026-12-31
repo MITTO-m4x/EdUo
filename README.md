@@ -1,20 +1,23 @@
 ✦ EdUo
 
-<h1 align="center">EdUo</h1><p align="center">
-  <b>Your Intelligent AI Agent.</b><br>
-  <sub>More than an assistant. A smarter way to control your digital world.</sub>
+<p align="center">
+  <img src="https://img.shields.io/badge/EdUo-AI%20Agent-8A2BE2?style=for-the-badge&logo=android&logoColor=white" alt="EdUo">
+</p><h1 align="center">EdUo</h1><p align="center">
+  <strong>Your Intelligent AI Agent.</strong>
+  <br>
+  More than an assistant. A smarter way to control your digital world.
 </p><p align="center">
   <a href="https://github.com/MITTO-m4x/EdUo/releases">
-    <img src="https://img.shields.io/badge/Download-Latest%20Release-8A2BE2?style=for-the-badge&logo=android&logoColor=white">
+    <img src="https://img.shields.io/badge/DOWNLOAD-LATEST%20RELEASE-8A2BE2?style=for-the-badge&logo=android&logoColor=white" alt="Download">
   </a>
   <a href="https://github.com/MITTO-m4x/EdUo/issues">
-    <img src="https://img.shields.io/badge/Support-Get%20Help-24292f?style=for-the-badge&logo=github">
+    <img src="https://img.shields.io/badge/SUPPORT-GET%20HELP-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Support">
   </a>
 </p><p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white">
-  <img src="https://img.shields.io/badge/Android-8.0%2B-blue?style=flat-square">
-  <img src="https://img.shields.io/badge/Root-Not%20Required-success?style=flat-square">
-  <img src="https://img.shields.io/badge/Version-0.3.0%20Preview-purple?style=flat-square">
+  <img src="https://img.shields.io/badge/PLATFORM-ANDROID-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/ANDROID-8.0%2B-blue?style=flat-square" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/ROOT-NOT%20REQUIRED-success?style=flat-square" alt="No Root">
+  <img src="https://img.shields.io/badge/VERSION-0.3.0%20PREVIEW-purple?style=flat-square" alt="Version">
 </p>---
 
 ◈ Introduction
@@ -29,7 +32,9 @@ Simply tell EdUo what you need.
 
 Your assistant understands the request, determines the available actions, and works toward completing the task.
 
-AI that doesn't just talk. AI that helps you get things done.
+«AI that doesn't just talk. AI that helps you get things done.»
+
+---
 
 ✦ Key Features
 
@@ -96,6 +101,8 @@ Configure how your assistant operates.
 - Confirmation requirements.
 - Custom agent instructions.
 
+---
+
 ◈ How EdUo Works
 
 EdUo is designed around a simple interaction model:
@@ -108,6 +115,8 @@ EdUo is designed around a simple interaction model:
 6. The result is returned — The assistant reports the outcome.
 
 The goal is to make interacting with your smartphone feel more natural, direct, and intelligent.
+
+---
 
 ◈ Privacy & Security
 
@@ -125,7 +134,9 @@ EdUo includes a permission-based approach to device interaction.
 - Ability to revoke folder access.
 - Stop controls for active tasks.
 
-Important: When using an external AI provider, conversation content and information accessed by the agent may be sent to that provider. Only grant permissions and share information you trust.
+«Important: When using an external AI provider, conversation content and information accessed by the agent may be sent to that provider. Only grant permissions and share information you trust.»
+
+---
 
 ◈ Getting Started
 
@@ -143,6 +154,8 @@ Getting started with EdUo takes only a few steps.
 10. Start chatting with your AI agent.
 
 You're ready to go.
+
+---
 
 ◈ Help & Support
 
@@ -173,9 +186,11 @@ Please never include API keys, passwords, or private credentials in your reports
 
 <p align="center">
   <a href="https://github.com/MITTO-m4x/EdUo/issues">
-    <img src="https://img.shields.io/badge/OPEN%20A%20SUPPORT%20REQUEST-8A2BE2?style=for-the-badge&logo=github&logoColor=white">
+    <img src="https://img.shields.io/badge/OPEN%20A%20SUPPORT%20REQUEST-8A2BE2?style=for-the-badge&logo=github&logoColor=white" alt="Open Support Request">
   </a>
-</p>◈ Important Notes
+</p>---
+
+◈ Important Notes
 
 EdUo is currently in Preview.
 
@@ -184,6 +199,8 @@ Some capabilities depend on the selected AI provider, model, Android version, ac
 External AI services may require separate accounts and API usage credits.
 
 Application launching does not automatically provide control over the internal interfaces of third-party applications.
+
+---
 
 ◈ Project Information
 
@@ -199,16 +216,18 @@ Owner| MITTO-m4x
 
 <p align="center">
   <a href="https://github.com/MITTO-m4x/EdUo">Official Repository</a>
-  &nbsp;·&nbsp;
+  &nbsp; • &nbsp;
   <a href="https://github.com/MITTO-m4x/EdUo/releases">Releases</a>
-  &nbsp;·&nbsp;
+  &nbsp; • &nbsp;
   <a href="https://github.com/MITTO-m4x/EdUo/issues">Support</a>
 </p>---
 
 <p align="center">
-  <b>EdUo</b><br>
+  <strong>EdUo</strong>
+  <br>
   <sub>Intelligence Beyond Conversation.</sub>
 </p><p align="center">
-  <b>MITTO Neo Studio</b><br>
+  <strong>MITTO Neo Studio</strong>
+  <br>
   <sub>Designed with Vision. Built for Innovation.</sub>
 </p>
